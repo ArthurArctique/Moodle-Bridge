@@ -14,9 +14,12 @@ from pathlib import Path
 IS_MAC = sys.platform == "darwin"
 IS_WINDOWS = os.name == "nt"
 IS_LINUX = not IS_MAC and not IS_WINDOWS
+HAS_APP = IS_MAC or IS_WINDOWS  # une application affiche l'état du pont (menubar.py, tray.py)
 APP_DIR = "moodle-bridge"
 # Sous Windows, une commande lancée en arrière-plan ne doit pas ouvrir de fenêtre de console
 NO_WINDOW = 0x08000000 if IS_WINDOWS else 0
+# Les outils de Windows (schtasks, powershell) répondent dans la page de codes OEM, pas dans celle de Python
+TOOL_ENCODING = {"encoding": "oem", "errors": "replace"} if IS_WINDOWS else {}
 
 
 def name():
@@ -86,11 +89,20 @@ def pid_alive(pid):
     return True
 
 
+def utf8_stdio():
+    """Entrée et sorties du pont en UTF-8. Sous Windows, une sortie redirigée (application, agent, journal) prend
+    sinon la page de codes de la machine : un accent y est illisible, un emoji arrête la commande."""
+    if IS_WINDOWS:
+        for stream in (sys.stdin, sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):  # aucune sortie avec pythonw
+                stream.reconfigure(encoding="utf-8")
+
+
 def run_quiet(args, timeout=15, **kwargs):
     """Lance une commande du système sans fenêtre ni sortie ; None si elle est introuvable ou échoue."""
     try:
         return subprocess.run(args, capture_output=True, text=True, timeout=timeout,
-                              creationflags=NO_WINDOW, **kwargs)
+                              creationflags=NO_WINDOW, **TOOL_ENCODING, **kwargs)
     except (OSError, subprocess.SubprocessError):
         return None
 
@@ -104,14 +116,18 @@ def _xml(text):
             .replace('"', "&quot;").replace("'", "&apos;"))
 
 
-# Notification Windows (toast) par PowerShell, sans module à installer ; l'identifiant d'application
-# est celui de PowerShell, toujours enregistré auprès du centre de notifications
+# Notification Windows (toast) par PowerShell, sans module à installer
 WINDOWS_TOAST = r"""
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null
 [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > $null
 $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
 $xml.LoadXml($env:MOODLE_BRIDGE_TOAST)
-$app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
+# Au nom de l'application si elle est installée (clé écrite par windows/System.cs), sinon de PowerShell, toujours connu
+# du centre de notifications
+$app = 'MoodleBridge'
+if (-not (Test-Path "HKCU:\Software\Classes\AppUserModelId\$app")) {
+    $app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
+}
 [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($app).Show(
     [Windows.UI.Notifications.ToastNotification]::new($xml))
 """
@@ -168,6 +184,53 @@ def background_python():
         if windowless.exists():
             return windowless
     return python
+
+
+def console_python():
+    """Interpréteur des commandes lancées à la demande (application, terminal) : python.exe, même quand l'état est
+    écrit par la tâche planifiée, qui tourne avec pythonw."""
+    python = Path(sys.executable).resolve()
+    if IS_WINDOWS and python.name.lower() == "pythonw.exe":
+        console = python.with_name("python.exe")
+        if console.exists():
+            return console
+    return python
+
+
+def refresh_path():
+    """Windows : ajoute au PATH du processus les dossiers qui y ont été inscrits depuis son démarrage. Une commande
+    qu'on vient d'installer est ainsi trouvée sans relancer l'application ni rouvrir de session."""
+    if not IS_WINDOWS:
+        return
+    import winreg
+    folders = [f for f in os.environ.get("PATH", "").split(os.pathsep) if f]
+    seen = {os.path.normcase(f.rstrip("\\/")) for f in folders}
+    for root, key in ((winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
+                      (winreg.HKEY_CURRENT_USER, "Environment")):
+        try:
+            with winreg.OpenKey(root, key) as handle:
+                value = str(winreg.QueryValueEx(handle, "Path")[0])
+        except OSError:
+            continue
+        for folder in os.path.expandvars(value).split(os.pathsep):
+            name = os.path.normcase(folder.rstrip("\\/"))
+            if folder and name not in seen:
+                seen.add(name)
+                folders.append(folder)
+    os.environ["PATH"] = os.pathsep.join(folders)
+
+
+def command_dirs():
+    """Dossiers où les outils d'IA s'installent, et que la tâche planifiée ou l'application n'ont pas dans leur PATH."""
+    home = Path.home()
+    folders = [home / d for d in (".local/bin", ".claude/local", ".npm-global/bin", ".bun/bin", ".volta/bin",
+                                  ".lmstudio/bin")]
+    if IS_WINDOWS:
+        roaming, local = Path(os.environ.get("APPDATA") or home / "AppData" / "Roaming"), _local_appdata()
+        return folders + [roaming / "npm", local / "agy" / "bin", local / "Programs" / "OpenAI" / "Codex" / "bin",
+                          local / "Programs" / "Ollama", local / "Strata" / "terminal" / "current" / "bin"]
+    folders += [Path("/opt/homebrew/bin"), Path("/usr/local/bin")]
+    return folders + ([Path("/Applications/Ollama.app/Contents/Resources")] if IS_MAC else [])
 
 
 def find_command(command):

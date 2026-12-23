@@ -268,40 +268,6 @@ struct RevealedFields: Decodable {
 }
 
 /// Couleur choisie par le modèle (« #RRGGBB »), et si elle est assez claire pour porter un texte noir.
-// MARK: - IA (réponse de `ai status --json`, ai.py)
-
-struct AiCurrent: Decodable {
-    let engine: String
-    let label: String
-    let model: String?
-    let modelIsDefault: Bool
-}
-
-struct AiModel: Decodable, Hashable {
-    let id: String?
-    let label: String
-    let hint: String
-}
-
-struct AiEngine: Decodable, Identifiable {
-    let id: String
-    let label: String
-    let hint: String
-    let path: String?
-    let installed: Bool
-    let loggedIn: Bool?
-    let models: [AiModel]
-    let install: String?
-
-    /// Claude Code, Codex et Gemini se connectent à un compte ; les autres moteurs n'ont rien à connecter.
-    var needsAccount: Bool { ["claude-cli", "codex-cli", "gemini-cli"].contains(id) }
-}
-
-struct AiStatus: Decodable {
-    let current: AiCurrent
-    let engines: [AiEngine]
-}
-
 struct Tint {
     let red: Double, green: Double, blue: Double
 
@@ -418,6 +384,8 @@ final class Bridge: ObservableObject {
     @Published private(set) var notesKicked: [String: Date] = [:]
     @Published private(set) var aiStatus: [String: AiStatus] = [:]
     @Published private(set) var aiBusy: Set<String> = []
+    @Published private(set) var aiModels = AiModels()
+    private var aiRead: [String: Date] = [:]
 
     private var stamps: [String: Date] = [:]
     private var cache: [String: Snapshot] = [:]
@@ -833,22 +801,7 @@ final class Bridge: ObservableObject {
 
     // IA : moteur et modèle par défaut (commande `ai` du pont)
 
-    static let aiDocs = "https://github.com/ArthurArctique/Moodle-Bridge/blob/main/docs/ia.md#changer-de-modèle"
-
-    /// Lance une commande du pont et renvoie sa sortie standard.
-    nonisolated static func capture(_ argv: [String]) -> (ok: Bool, output: Data) {
-        guard let program = argv.first else { return (false, Data()) }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: program)
-        process.arguments = Array(argv.dropFirst())
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        do { try process.run() } catch { return (false, Data()) }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return (process.terminationStatus == 0, data)
-    }
+    static let aiDocs = "https://github.com/ArthurArctique/Moodle-Bridge/blob/main/docs/ia.md"
 
     nonisolated static func decodeAI(_ data: Data) -> AiStatus? {
         let decoder = JSONDecoder()
@@ -856,34 +809,89 @@ final class Bridge: ObservableObject {
         return try? decoder.decode(AiStatus.self, from: data)
     }
 
-    /// IA installées, connectées, et leurs modèles : quelques secondes (la commande interroge claude et codex).
-    func loadAI(_ snap: Snapshot) {
-        guard let argv = snap.aiArgv, !aiBusy.contains(snap.slug) else { return }
-        aiBusy.insert(snap.slug)
-        let slug = snap.slug
-        Task.detached {
-            let status = Bridge.decodeAI(Bridge.capture(argv + ["status", "--json"]).output)
-            await MainActor.run {
-                self.aiBusy.remove(slug)
-                if let status { self.aiStatus[slug] = status } else { self.message = "État de l'IA illisible." }
+    /// Une IA s'installe ou se connecte aussi hors d'ici : l'onglet relit un état de plus d'une minute.
+    func refreshAI(_ snap: Snapshot) {
+        if Date().timeIntervalSince(aiRead[snap.slug] ?? .distantPast) > 60 { loadAI(snap) }
+    }
+
+    func loadAI(_ snap: Snapshot, again: Bool = false) {
+        if again { aiModels.forget() }
+        askAI(snap)
+    }
+
+    func setAI(_ snap: Snapshot, engine: String, model: String?, reasoning: String?) {
+        askAI(snap) { argv in (Bridge.writeAI(argv, engine: engine, model: model, reasoning: reasoning), nil) }
+    }
+
+    /// Choisit une IA, avec son premier modèle et le raisonnement conseillé.
+    func chooseAI(_ snap: Snapshot, _ engine: AiEngine) {
+        guard aiModels.known(engine) else { return readModels(snap, engine, choose: true) }
+        let first = aiModels.of(engine).first
+        if first == nil && engine.isLocal {
+            message = Self.noModel(engine)
+            return
+        }
+        setAI(snap, engine: engine.id, model: first?.id, reasoning: first?.advised)
+    }
+
+    /// Modèles d'une IA locale dont le serveur est arrêté : le pont le démarre, lit la liste, puis l'arrête.
+    func readModels(_ snap: Snapshot, _ engine: AiEngine, choose: Bool = false) {
+        let id = engine.id, label = engine.label, none = Self.noModel(engine)
+        askAI(snap, doing: "Lecture des modèles de \(label)…") { argv in
+            let result = BridgeRuntime.execute(argv + ["models", "--engine", id, "--json"])
+            guard result.status == 0, let list = try? JSONDecoder().decode(AiModelList.self, from: result.output) else {
+                return (Bridge.problem(result.log, "Modèles de \(label) illisibles."), nil)
             }
+            guard let first = list.models.first else { return (none, list) }
+            guard choose else { return (nil, list) }
+            return (Bridge.writeAI(argv, engine: id, model: first.id, reasoning: first.advised), list)
         }
     }
 
-    func setAI(_ snap: Snapshot, engine: String, model: String?) {
-        guard let argv = snap.aiArgv, !aiBusy.contains(snap.slug) else { return }
-        aiBusy.insert(snap.slug)
-        message = nil
-        let slug = snap.slug
+    private static func noModel(_ engine: AiEngine) -> String {
+        "\(engine.label) n'a encore aucun modèle : « Ajouter un modèle… » en télécharge un."
+    }
+
+    /// Écrit le réglage ; nil si tout va bien, sinon la raison du refus.
+    nonisolated private static func writeAI(_ argv: [String], engine: String, model: String?, reasoning: String?) -> String? {
         var command = argv + ["set", "--engine", engine, "--json"]
         if let model { command += ["--model", model] }
+        if let reasoning { command += ["--reasoning", reasoning] }
+        let result = BridgeRuntime.execute(command)
+        return result.status == 0 ? nil : problem(result.log, "Réglage refusé : essaie « Dans le terminal… ».")
+    }
+
+    /// Dernière ligne d'erreur du pont, déjà écrite pour l'utilisateur.
+    nonisolated private static func problem(_ log: [String], _ unknown: String) -> String {
+        guard let line = log.last(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) else { return unknown }
+        return line.hasPrefix("IA : ") ? String(line.dropFirst(5)) : line
+    }
+
+    /// État des IA, quelques secondes : la commande interroge chaque outil. `first` passe avant (réglage à écrire, liste à
+    /// lire), hors du fil de l'interface ; il renvoie un message pour l'utilisateur et la liste lue, s'il y en a.
+    private func askAI(_ snap: Snapshot, doing: String? = nil,
+                       first: (@Sendable ([String]) -> (said: String?, list: AiModelList?))? = nil) {
+        guard let argv = snap.aiArgv, !aiBusy.contains(snap.slug) else { return }
+        aiBusy.insert(snap.slug)
+        if first != nil { message = doing }
+        let slug = snap.slug
         Task.detached {
-            let ok = Bridge.capture(command).ok
-            let status = Bridge.decodeAI(Bridge.capture(argv + ["status", "--json"]).output)
+            let answer = first?(argv)
+            let status = Bridge.decodeAI(BridgeRuntime.execute(argv + ["status", "--json"]).output)
             await MainActor.run {
                 self.aiBusy.remove(slug)
-                if let status { self.aiStatus[slug] = status }
-                if !ok { self.message = "Réglage refusé : essaie « Choisir dans le terminal… »." }
+                if let list = answer?.list { self.aiModels.set(list) }
+                if let status {
+                    self.aiStatus[slug] = status
+                    self.aiRead[slug] = Date()
+                }
+                if let said = answer?.said {
+                    self.message = said
+                } else if status == nil {
+                    self.message = "État de l'IA illisible."
+                } else if answer != nil {
+                    self.message = nil
+                }
             }
         }
     }
@@ -891,41 +899,39 @@ final class Bridge: ObservableObject {
     func testAI(_ snap: Snapshot) {
         guard let argv = snap.aiArgv, !aiBusy.contains(snap.slug) else { return }
         aiBusy.insert(snap.slug)
-        message = "Essai en cours…"
+        let local = (aiStatus[snap.slug]?.current ?? snap.ai)?.local == true
+        message = local ? "Essai en cours : le chargement d'un gros modèle peut prendre quelques minutes…" : "Essai en cours…"
         let slug = snap.slug
         Task.detached {
-            let result = Bridge.capture(argv + ["test", "--json"])
+            let result = BridgeRuntime.execute(argv + ["test", "--json"])
             let answer = (try? JSONSerialization.jsonObject(with: result.output)) as? [String: Any]
             let text = (answer?["message"] as? String) ?? "Essai impossible."
             await MainActor.run {
                 self.aiBusy.remove(slug)
-                self.message = (result.ok ? "✓ " : "✗ ") + text
+                self.message = (result.status == 0 ? "✓ " : "✗ ") + text
             }
         }
     }
 
-    /// Connexion à Claude Code, Codex ou Gemini, ou choix pas à pas : dans un terminal, comme le jeton Moodle.
-    func aiInTerminal(_ snap: Snapshot, login engine: String? = nil) {
-        guard let argv = snap.aiArgv else { return }
-        let name = engine == nil ? "choisir-ia.command" : "connexion-ia.command"
-        let file = Self.root.appendingPathComponent(snap.slug).appendingPathComponent(name)
-        let args = engine.map { argv + ["login", "--engine", $0] } ?? argv
-        let command = args.map { "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'" }.joined(separator: " ")
-        let title = engine == nil ? "choix de l'IA" : "connexion de l'IA"
-        let script = """
-        #!/bin/zsh
-        clear
-        echo "Moodle Bridge — \(title) pour \(snap.envName)"
-        echo
-        \(command)
-        echo
-        echo "Reviens dans le menu Moodle Bridge : l'onglet IA se met à jour."
-        read -k 1 "?Appuie sur une touche pour fermer cette fenêtre."
-        """
+    /// Installe un outil, s'y connecte ou lui ajoute un modèle ; sans outil, choix pas à pas. Dans le Terminal, l'onglet
+    /// suit à la fin.
+    func aiInTerminal(_ snap: Snapshot, _ task: AiTask? = nil, _ engine: AiEngine? = nil) {
+        guard var argv = snap.aiArgv else { return }
+        var title = "choix de l'IA pour \(snap.envName)"
+        if let task, let engine {
+            argv += [task.rawValue, "--engine", engine.id]
+            title = task.title(engine)
+        }
         do {
-            try script.write(to: file, atomically: true, encoding: .utf8)
-            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
-            NSWorkspace.shared.open(file)
+            try AiTerminal.open(argv, title: title) { [weak self] in
+                guard let self else { return }
+                if let engine, task == .addModel {
+                    self.aiModels.forget()
+                    self.readModels(snap, engine)
+                } else {
+                    self.loadAI(snap, again: true)
+                }
+            }
         } catch {
             message = "Commande impossible à préparer : \(error.localizedDescription)"
         }
@@ -2117,74 +2123,106 @@ struct GradeGauge: View {
 
 // MARK: - IA
 
-/// Onglet IA : choisir le moteur et le modèle par défaut du pont, se connecter, essayer.
+/// Onglet IA : choisir l'outil, son modèle et son raisonnement ; l'installer, s'y connecter, l'essayer.
 struct AiPanel: View {
     @EnvironmentObject var bridge: Bridge
     let snap: Snapshot
 
+    private var status: AiStatus? { bridge.aiStatus[snap.slug] }
+    private var busy: Bool { bridge.aiBusy.contains(snap.slug) }
+    private var current: AiCurrent? { status?.current ?? snap.ai }
+    private var chosen: AiEngine? { status?.engines.first(where: { $0.id == current?.engine }) }
+
+    /// Modèles de l'outil choisi, vide tant que sa liste n'est pas lue.
+    private var models: [AiModel] {
+        guard let chosen, bridge.aiModels.known(chosen) else { return [] }
+        return bridge.aiModels.of(chosen)
+    }
+
     var body: some View {
-        let status = bridge.aiStatus[snap.slug]
-        let busy = bridge.aiBusy.contains(snap.slug)
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                Image(systemName: "sparkles").foregroundStyle(.purple)
-                Text(summary(status)).font(.callout.weight(.medium)).lineLimit(1)
-                Spacer()
-                if busy { ProgressView().controlSize(.small) }
-                Button { bridge.loadAI(snap) } label: { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(.borderless)
+            header
+            if let current, !models.isEmpty {
+                ModelFields(models: models, model: current.model, reasoning: current.reasoning,
+                            pickModel: { bridge.setAI(snap, engine: current.engine, model: $0.id, reasoning: $0.advised) },
+                            pickLevel: { bridge.setAI(snap, engine: current.engine, model: current.model, reasoning: $0) })
                     .disabled(busy)
-                    .help("Revérifier les IA installées et connectées")
             }
+            if let current, current.engine != "none" { actions }
             if let status {
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(status.engines) { engine in
-                        EngineRow(snap: snap, engine: engine, selected: engine.id == status.current.engine, busy: busy)
-                    }
-                }
-                if let engine = status.engines.first(where: { $0.id == status.current.engine }), !engine.models.isEmpty {
-                    HStack(spacing: 8) {
-                        Text("Modèle").font(.callout).foregroundStyle(.secondary)
-                        Picker("Modèle", selection: Binding(
-                            get: { status.current.model ?? engine.models.first?.id },
-                            set: { bridge.setAI(snap, engine: engine.id, model: $0) })) {
-                            ForEach(engine.models, id: \.self) { model in
-                                Text(model.hint.isEmpty ? model.label : "\(model.label) — \(model.hint)")
-                                    .tag(model.id)
-                            }
-                        }
-                        .labelsHidden()
-                        .disabled(busy)
-                    }
-                }
+                group("Avec ton compte, sans clé d'API", status.engines.filter(\.isAccount))
+                group("Sur ce Mac, sans compte", status.engines.filter(\.isLocal))
+                group("Sinon", status.engines.filter { !$0.isAccount && !$0.isLocal })
             } else if !busy {
                 Placeholder(text: "État de l'IA inconnu : clique sur ↻.")
             }
-            HStack(spacing: 14) {
-                Button { bridge.testAI(snap) } label: { Label("Tester", systemImage: "checkmark.seal") }
-                    .disabled(busy || status?.current.engine == "none")
-                    .help("Un appel minimal à l'IA choisie")
-                Button { bridge.aiInTerminal(snap) } label: { Label("Dans le terminal…", systemImage: "terminal") }
-                    .help("Choix pas à pas, y compris une autre commande (Ollama…)")
-                Spacer()
-                Button { bridge.openURL(Bridge.aiDocs) } label: { Label("Aide", systemImage: "questionmark.circle") }
-            }
-            .buttonStyle(.borderless)
-            .font(.caption)
             Text("L'IA range les fichiers ambigus, résume les annonces longues et habille les notes mystère. "
                  + "Le coffre Obsidian et la synchronisation n'en ont pas besoin.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 14) {
+                Button { bridge.aiInTerminal(snap) } label: { Label("Dans le terminal…", systemImage: "terminal") }
+                    .help("Choix pas à pas, y compris une autre commande")
+                Spacer()
+                Button { bridge.openURL(Bridge.aiDocs) } label: { Label("Aide", systemImage: "questionmark.circle") }
+            }
+            .buttonStyle(.borderless)
+            .font(.caption)
         }
         .padding(.horizontal, 6)
-        .onAppear { if status == nil { bridge.loadAI(snap) } }
+        .onAppear { bridge.refreshAI(snap) }
     }
 
-    private func summary(_ status: AiStatus?) -> String {
-        guard let current = status?.current ?? snap.ai else { return "IA" }
-        guard current.engine != "none" else { return "Aucune IA" }
-        return current.label + (current.model.map { " · \($0)" } ?? "")
+    private var header: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "sparkles").foregroundStyle(.purple)
+            Text(summary).font(.callout.weight(.medium)).lineLimit(1)
+            Spacer()
+            if busy { ProgressView().controlSize(.small) }
+            Button { bridge.loadAI(snap, again: true) } label: { Image(systemName: "arrow.clockwise") }
+                .buttonStyle(.borderless)
+                .disabled(busy)
+                .help("Revérifier les IA installées et connectées")
+        }
+    }
+
+    private var actions: some View {
+        HStack(spacing: 8) {
+            Button("Tester") { bridge.testAI(snap) }
+                .help("Un appel minimal à l'IA choisie")
+            if let chosen, chosen.isLocal, chosen.installed {
+                if bridge.aiModels.known(chosen) {
+                    Button("Ajouter un modèle…") { bridge.aiInTerminal(snap, .addModel, chosen) }
+                        .help("Choix et téléchargement dans le Terminal")
+                } else {
+                    Button("Changer de modèle…") { bridge.readModels(snap, chosen) }
+                        .help("Démarre \(chosen.label) le temps de lire ses modèles")
+                }
+            }
+        }
+        .controlSize(.small)
+        .disabled(busy)
+    }
+
+    @ViewBuilder
+    private func group(_ title: String, _ engines: [AiEngine]) -> some View {
+        if !engines.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                ForEach(engines) { engine in
+                    EngineRow(snap: snap, engine: engine, selected: engine.id == current?.engine, busy: busy)
+                }
+            }
+        }
+    }
+
+    /// L'outil, avec son modèle tant que les listes ne l'affichent pas.
+    private var summary: String {
+        guard let current else { return "IA" }
+        guard models.isEmpty, let model = current.model, current.engine != "none" else { return current.label }
+        let level = current.reasoningLabel.map { " · raisonnement \($0.lowercased())" } ?? ""
+        return "\(current.label) · \(model)\(level)"
     }
 }
 
@@ -2206,38 +2244,23 @@ struct EngineRow: View {
                         Text(engine.hint).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 4)
-                    if let chip { Chip(text: chip.0, symbol: chip.1, tint: chip.2) }
+                    EngineChip(engine: engine, models: bridge.aiModels)
                 }
             }
-            .disabled(busy)
-            if engine.needsAccount && engine.installed && engine.loggedIn == false {
-                Button("Se connecter…") { bridge.aiInTerminal(snap, login: engine.id) }
+            .disabled(busy || (!engine.installed && engine.id != "command"))
+            if let task = bridge.aiModels.missing(engine) {
+                Button(task.button) { bridge.aiInTerminal(snap, task, engine) }
                     .controlSize(.small)
-                    .help("Ouvre un terminal pour connecter \(engine.label) à ton compte")
-            } else if engine.needsAccount && !engine.installed {
-                Button("Installer…") { bridge.openURL(Bridge.aiDocs) }
-                    .controlSize(.small)
-                    .help(engine.install ?? "")
+                    .help(task.help(engine))
             }
-        }
-    }
-
-    private var chip: (String, String, Color)? {
-        guard engine.needsAccount else { return nil }
-        if !engine.installed { return ("non installé", "xmark.circle", .gray) }
-        switch engine.loggedIn {
-        case true?: return ("connecté", "checkmark.circle.fill", .green)
-        case false?: return ("non connecté", "exclamationmark.circle", .orange)
-        default: return nil
         }
     }
 
     private func choose() {
         if selected { return }
         if engine.id == "command" { return bridge.aiInTerminal(snap) }  // la commande se saisit au clavier
-        if engine.needsAccount && !engine.installed { return bridge.openURL(Bridge.aiDocs) }
-        bridge.setAI(snap, engine: engine.id, model: engine.models.first?.id)
-        if engine.needsAccount && engine.loggedIn == false { bridge.aiInTerminal(snap, login: engine.id) }
+        bridge.chooseAI(snap, engine)
+        if engine.loggedOut { bridge.aiInTerminal(snap, .login, engine) }
     }
 }
 

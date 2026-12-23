@@ -5,6 +5,7 @@ Première installation : `python3 install.py` à la racine du dépôt (ou `moodl
 
 Exemples :
   moodle_bridge.py init [--answers réponses.json | --probe]
+  moodle_bridge.py find-site université de Rennes [--json]
   moodle_bridge.py check-site --site https://moodle.exemple.fr [--json]
   moodle_bridge.py token  --config <env>/.moodle-bridge/config.json [--method password|browser|key]
   moodle_bridge.py sync   --config <env>/.moodle-bridge/config.json [--dry-run]
@@ -30,7 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from mb import (api, classify, config, credentials, index, schedule, summaries,  # noqa: E402
+from mb import (api, classify, config, credentials, index, schedule, sites, summaries,  # noqa: E402
                 sync, system, texts, util, vault, wizard)
 
 
@@ -42,7 +43,9 @@ def _optional(name):
         return None
 
 
-ai, menubar, notes, skillgen, snapshot = (_optional(n) for n in ("ai", "menubar", "notes", "skillgen", "snapshot"))
+ai, notes, skillgen, snapshot = (_optional(n) for n in ("ai", "notes", "skillgen", "snapshot"))
+# L'application : barre des menus sous macOS, zone de notification sous Windows (même commande `menubar`)
+menubar = _optional("tray" if system.IS_WINDOWS else "menubar")
 
 # Exemples de l'aide pour les parties présentes dans cette édition
 EXTRA_EXAMPLES = [line for module, line in (
@@ -87,15 +90,26 @@ def make_client(cfg):
 
 # ---------------------------------------------------------------- commandes
 
+def cmd_find_site(args):
+    name = " ".join(args.name)
+    found = [{"name": entry["name"], "city": sites.city(entry, name), "site": entry["site"]} for entry in sites.search(name)]
+    if args.json:
+        print(json.dumps(found, ensure_ascii=False, indent=2))
+    else:
+        for entry in found:
+            print(f"{entry['name']}, {entry['city']} : {entry['site']}")
+        if not found:
+            print(f"Aucun établissement trouvé pour « {name} » : il faut l'adresse de son Moodle.")
+    return 0 if found else 1
+
+
 def cmd_check_site(args):
-    site = wizard.normalize_site(args.site)
     try:
-        if not site:
-            raise ValueError("adresse vide")
-        data = api.public_config(site)
-    except (urllib.error.URLError, OSError, ValueError, api.MoodleError) as exc:
-        message = f"{site or args.site} ne répond pas comme un Moodle : {getattr(exc, 'reason', None) or exc}"
-        print(json.dumps({"site": site, "error": message}, ensure_ascii=False, indent=2) if args.json else message)
+        site, data = sites.discover(args.site)
+    except (OSError, ValueError, api.MoodleError) as exc:
+        message = sites.explain(args.site, exc)
+        print(json.dumps({"site": sites.normalize_site(args.site), "error": message}, ensure_ascii=False, indent=2)
+              if args.json else message)
         return 1
     if args.json:
         data = dict(data, site=(data.get("wwwroot") or site).rstrip("/"),
@@ -245,7 +259,7 @@ def install_actions():
         print(f"  ✓ Tâche planifiée ({system.name()}) : toutes les {interval} min — {target}")
 
     actions = {"sync": run_sync, "schedule": run_schedule}
-    if menubar and system.IS_MAC:
+    if menubar and system.HAS_APP:
         def run_menubar(cfg):
             try:
                 print(f"  ✓ Application installée : {menubar.install()}")
@@ -712,7 +726,7 @@ def cmd_schedule(args):
 
 
 def cmd_menubar(args):
-    """Application de barre des menus : commune à tous les environnements du Mac."""
+    """Application (barre des menus, zone de notification) : commune à tous les environnements de l'ordinateur."""
     if args.action == "uninstall":
         print("Application supprimée." if menubar.uninstall(args.dest) else "Application non installée.")
         return 0
@@ -745,8 +759,11 @@ def cmd_skill(args):
 
 
 def cmd_ai(args):
-    """IA du pont : état, choix du moteur et du modèle, connexion, essai."""
+    """IA du pont : état, choix de l'outil, du modèle et du raisonnement, installation, connexion, essai."""
     try:
+        # Installer un outil, s'y connecter ou lister ses modèles ne demande pas d'installation du pont
+        if args.action in ("install", "add-model", "models", "login") and args.engine and not args.config:
+            return ai_tool(args, None)
         path = Path(args.config) if args.config else (ai.choose_config() if args.action == "choose" else None)
         if path is None:
             found = ai.known_configs()
@@ -756,35 +773,33 @@ def cmd_ai(args):
         if args.action == "choose":
             return ai.interactive(path)
         cfg = config.load(path)
+        if args.action in ("install", "add-model", "models", "login"):
+            now = ai.current(cfg)
+            args.engine = args.engine or now["engine"]
+            return ai_tool(args, cfg.data["classify"].get("command") if args.engine == now["engine"] else None)
         if args.action == "status":
             info = ai.status(cfg)
             if args.json:
                 print(json.dumps(info, ensure_ascii=False, indent=2))
                 return 0
-            now = info["current"]
-            print(f"IA : {now['label']}" + (f", modèle {now['model']}" if now["model"] else ""))
-            for engine in (e for e in info["engines"] if e["id"] in ai.LOGIN_ARGS):
-                state = ("non installé" if not engine["installed"] else
-                         {True: "connecté", False: "non connecté"}.get(engine["logged_in"], "état inconnu"))
-                print(f"  {engine['label']} : {state}" + (f" ({engine['path']})" if engine["path"] else ""))
+            print(f"IA : {ai.describe(info['current'])}")
+            for engine in (e for e in info["engines"] if e["kind"] in ("account", "local")):
+                print(f"  {engine['label']} : {ai.state(engine) or 'état inconnu'}"
+                      + (f" ({engine['path']})" if engine["path"] else ""))
             for name, values in info["overrides"].items():
                 print(f"  {name} a son propre réglage : {values}")
             return 0
         if args.action == "set":
             if not args.engine:
-                sys.exit("ai set : indiquer --engine (claude-cli, codex-cli, gemini-cli, command ou none)")
-            cleared = ai.apply(cfg.path, args.engine, args.model, args.command)
+                sys.exit(f"ai set : indiquer --engine ({', '.join(ai.llm.ENGINES)})")
+            cleared = ai.apply(cfg.path, args.engine, args.model, args.command, args.reasoning)
             cfg = config.load(cfg.path)
             result = {"current": ai.current(cfg), "cleared": cleared}
             if snapshot:
                 snapshot.write(cfg, sync.load_state(cfg.state_path))
             print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else
-                  f"IA enregistrée : {result['current']['label']}" +
-                  (f", modèle {result['current']['model']}" if result["current"]["model"] else ""))
+                  f"IA enregistrée : {ai.describe(result['current'])}")
             return 0
-        if args.action == "login":
-            engine = args.engine or ai.current(cfg)["engine"]
-            return ai.login(engine, cfg.data["classify"].get("command") if engine == ai.current(cfg)["engine"] else None)
         result = ai.test(cfg)
         print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else
               ("✓ " if result["ok"] else "✗ ") + result["message"])
@@ -794,6 +809,27 @@ def cmd_ai(args):
     except (KeyboardInterrupt, EOFError):
         print("\nAnnulé : rien n'est changé.")
         return 1
+
+
+def ai_tool(args, command):
+    """Actions sur un outil d'IA lui-même, sans toucher aux réglages du pont."""
+    if args.action == "install":
+        return ai.install(args.engine)
+    if args.action == "add-model":
+        return ai.add_model(args.engine)
+    if args.action == "login":
+        return ai.login(args.engine, command)
+    listed = ai.list_models(args.engine, command)
+    if args.json:
+        print(json.dumps({"engine": args.engine, "models": listed}, ensure_ascii=False, indent=2))
+        return 0
+    if not listed:
+        print(f"{ai.LABELS[args.engine]} : aucun modèle")
+    for model in listed:
+        levels = ", ".join(level["id"] for level in model.get("reasoning") or [] if level["id"])
+        print(f"{model['id'] or '(par défaut)'} — {model['label']}" + (f", {model['hint']}" if model.get("hint") else "")
+              + (f" [raisonnement : {levels}]" if levels else ""))
+    return 0
 
 
 def cmd_uninstall(args):
@@ -806,14 +842,16 @@ def cmd_uninstall(args):
     if not args.keep_token and credentials.delete_token(cfg.data["keychain_service"]):
         print("Jeton supprimé.")
     print(f"Conservés : tes fichiers ({cfg.env_root}) et les réglages ({cfg.dir}), à supprimer à la main si besoin.")
-    if menubar and system.IS_MAC:
-        print("Application de barre des menus : `menubar uninstall` (elle sert à tous les environnements du Mac).")
+    if menubar and system.HAS_APP:
+        print("Application : `menubar uninstall` (elle sert à tous les environnements de cet ordinateur).")
     if skillgen:
         print("Skill des agents : supprimer le dossier moodle-bridge de ~/.claude/skills ou ~/.codex/skills.")
     return 0
 
 
 def main(argv=None):
+    system.utf8_stdio()
+    system.refresh_path()
     parser = argparse.ArgumentParser(prog="moodle_bridge.py", description=__doc__ + "".join(EXTRA_EXAMPLES),
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -822,6 +860,10 @@ def main(argv=None):
     p.add_argument("--answers", help="réponses en JSON (fichier, ou - pour l'entrée standard) : mode non interactif")
     p.add_argument("--probe", action="store_true", help="décrire la machine en JSON (Python, coffres, IA), sans rien écrire")
     p.set_defaults(func=cmd_init)
+    p = sub.add_parser("find-site", help="chercher le Moodle d'un établissement par son nom, sa ville ou son sigle")
+    p.add_argument("name", nargs="+")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_find_site)
     p = sub.add_parser("check-site", help="vérifier qu'un Moodle expose l'API de l'appli mobile")
     p.add_argument("--site", required=True)
     p.add_argument("--json", action="store_true")
@@ -876,12 +918,18 @@ def main(argv=None):
         p.add_argument("--no-notify", action="store_true", help="ne pas envoyer de notification")
         p.add_argument("--no-mystery", action="store_true", help="ne pas appeler le modèle (mystère par défaut 🎁)")
     if ai:
-        p = sub.add_parser("ai", help="choisir l'IA (Claude Code, Codex, Gemini, autre, aucune) et son modèle")
-        p.add_argument("action", nargs="?", default="choose", choices=["choose", "status", "set", "login", "test"],
-                       help="choose (défaut) : questions pas à pas")
+        p = sub.add_parser("ai", help="choisir l'IA (Claude Code, Codex, Gemini, Ollama, LM Studio, Strata, autre, "
+                                      "aucune), son modèle et son raisonnement")
+        p.add_argument("action", nargs="?", default="choose",
+                       choices=["choose", "status", "models", "set", "install", "login", "add-model", "test"],
+                       help="choose (défaut) : questions pas à pas ; models : modèles d'un outil ; install : l'installer "
+                            "par sa commande officielle ; add-model : ajouter un modèle à une IA locale")
         p.add_argument("--config", help="chemin de .moodle-bridge/config.json (défaut : l'installation connue)")
-        p.add_argument("--engine", choices=["claude-cli", "codex-cli", "gemini-cli", "command", "none"])
-        p.add_argument("--model", help="modèle (Claude Code : haiku, sonnet, opus ; vide : celui par défaut)")
+        p.add_argument("--engine", choices=ai.llm.ENGINES)
+        p.add_argument("--model", help="modèle (Claude Code : haiku, sonnet, opus ; vide : celui par défaut ; IA locale : "
+                                       "un de ceux que donne `ai models`)")
+        p.add_argument("--reasoning", help="IA locale : niveau de raisonnement, parmi ceux que donne `ai models` "
+                                           "(vide : celui du modèle)")
         p.add_argument("--command", help="chemin de la commande, ou commande complète pour « command »")
         p.add_argument("--json", action="store_true")
         p.set_defaults(func=cmd_ai)
@@ -891,7 +939,7 @@ def main(argv=None):
         p.add_argument("--target", choices=["claude", "codex", "both"], default="both")
         p.add_argument("--dest", help="dossier de skills d'un autre agent (remplace --target)")
     if menubar:
-        p = sub.add_parser("menubar", help="installer l'application de barre des menus macOS (état du pont)")
+        p = sub.add_parser("menubar", help="installer l'application (barre des menus macOS, zone de notification Windows)")
         p.add_argument("action", choices=["install", "uninstall"])
         p.add_argument("--config", help="environnement à afficher tout de suite (facultatif)")
         p.add_argument("--dest", default=str(menubar.DEFAULT_DEST), help="dossier d'installation")

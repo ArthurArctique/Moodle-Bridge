@@ -398,7 +398,7 @@ def target_of(cfg, key):
 def run_writer(python, request, timeout=120):
     try:
         proc = subprocess.run([str(python), "-I", str(WRITER)], input=json.dumps(request), capture_output=True,
-                              text=True, timeout=timeout)
+                              text=True, encoding="utf-8", timeout=timeout, creationflags=system.NO_WINDOW)
     except (OSError, subprocess.SubprocessError) as exc:
         return {"status": "error", "message": f"écriture impossible : {exc}"}
     try:
@@ -537,7 +537,7 @@ def build_view(cfg, state, running=False, now=None):
     return {
         "version": VERSION, "generated_at": now, "slug": cfg.slug, "env_name": cfg.env_root.name,
         "enabled": bool(conf.get("enabled")), "interval_minutes": int(conf.get("interval_minutes") or 15),
-        "launchd_label": schedule.label(cfg, "notes"),
+        "launchd_label": schedule.label(cfg, "notes"), "task_name": schedule.task_name(cfg, "notes"),
         "schedule_installed": schedule.installed(cfg, "notes"),
         "running": running, "pid": os.getpid() if running else None,
         "last_check": _ts(state.get("last_check")), "last_attempt": _ts(state.get("last_attempt")),
@@ -547,7 +547,7 @@ def build_view(cfg, state, running=False, now=None):
         "mysteries": sum(1 for r in rows if r["status"] == "mystery"),
         "grades": rows[:MAX_VIEW],
         "requests_dir": str(requests_dir(cfg)),
-        "check_argv": [str(Path(sys.executable).resolve()), "-I", str(schedule.entry_script()), "notes", "check",
+        "check_argv": [str(system.console_python()), "-I", str(schedule.entry_script()), "notes", "check",
                        "--config", str(cfg.path), "--quiet"],
     }
 

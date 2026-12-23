@@ -49,7 +49,7 @@ def flags(cfg):
     return {
         "ai": "ai" in FEATURES,
         "ai_on": "ai" in FEATURES and engine != "none",
-        "menubar": "menubar" in FEATURES and system.IS_MAC,
+        "menubar": "menubar" in FEATURES and system.HAS_APP,
         "notes": "notes" in FEATURES,
         "zotero": bool(cfg.data.get("zotero", {}).get("enabled")),
         "texts": cfg.texts_dir is not None,
@@ -63,18 +63,18 @@ def flags(cfg):
 
 def ai_ui():
     """Où l'utilisateur change lui-même d'IA, en plus de la commande `ai`."""
-    if system.IS_WINDOWS:
-        return f", ou un double-clic sur `{REPO / 'Choisir-IA.bat'}`"
-    if system.IS_MAC:
-        app = ", l'onglet IA de l'application" if "menubar" in FEATURES else ""
-        return f"{app}, ou un double-clic sur `{REPO / 'Choisir-IA.command'}`"
-    return ""
+    if not system.HAS_APP:
+        return ""
+    app = ", l'onglet IA de l'application" if "menubar" in FEATURES else ""
+    return f"{app}, ou un double-clic sur `{REPO / ('Choisir-IA.bat' if system.IS_WINDOWS else 'Choisir-IA.command')}`"
 
 
 def values(cfg):
     engine = (cfg.data.get("classify") or {}).get("engine") or "none"
     labels = {"none": "aucun", "claude-cli": "Claude Code (`claude -p`)", "codex-cli": "Codex (`codex exec`)",
-              "gemini-cli": "Gemini (`agy` ou `gemini`)", "command": "commande personnalisée"}
+              "gemini-cli": "Gemini (`agy` ou `gemini`)", "ollama": "Ollama, sur cet ordinateur",
+              "lmstudio": "LM Studio, sur cet ordinateur", "strata": "Strata, sur cet ordinateur",
+              "command": "commande personnalisée"}
     return {
         "CLI": f"{python_command()} -I {quote(REPO / 'scripts' / 'moodle_bridge.py')}",
         "CONFIG": quote(cfg.path),

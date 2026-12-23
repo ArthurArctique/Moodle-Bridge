@@ -1,0 +1,252 @@
+# Annuaire des Moodle, pour la recherche par nom de l'installation (voir sites.py).
+#
+# Une ligne par Moodle : nom | autres noms, sigles, anciens noms | villes | adresse
+# - La ville affichée est celle que l'on cherche, sinon la première. Pays et régions vont avec les autres noms.
+# - À pertinence égale, l'ordre du fichier est celui des propositions.
+# - Pour un Moodle qui change d'adresse à chaque rentrée : {AAAA} vaut 2026, {AA} 26 et {AA+1} 27 pour l'année
+#   2026-2027. Inutile si une adresse fixe renvoie vers celle de l'année.
+# - Après une modification : python3 tests/annuaire.py vérifie les adresses en ligne.
+#
+# Noms et villes d'après « Principaux établissements d'enseignement supérieur » (ministère chargé de l'Enseignement
+# supérieur, Licence Ouverte 2.0), complétés à la main.
+
+# Universités
+Aix-Marseille Université | AMU, AMeTICE, Université de Provence, Université de la Méditerranée, Polytech Marseille | Marseille, Aix-en-Provence | https://ametice.univ-amu.fr
+Avignon Université | UAPV, Université d'Avignon | Avignon | https://e-uapv.univ-avignon.fr
+CY Cergy Paris Université | CYU, Université de Cergy-Pontoise, CY Tech | Cergy, Pontoise | https://cours.cyu.fr
+La Rochelle Université | ULR, Université de La Rochelle | La Rochelle | https://moodle.univ-lr.fr
+Le Mans Université | LMU, Université du Maine, Umtice | Le Mans, Laval | https://umtice.univ-lemans.fr
+Nantes Université | Université de Nantes, Madoc, Polytech Nantes | Nantes, Saint-Nazaire, La Roche-sur-Yon | https://madoc.univ-nantes.fr
+Nîmes Université | Unîmes, Université de Nîmes | Nîmes | https://ecampus.unimes.fr
+Sorbonne Université (lettres) | Paris 4, Paris-Sorbonne | Paris | https://moodle-lettres.sorbonne-universite.fr
+Sorbonne Université (santé) | Médecine, Pitié-Salpêtrière, Saint-Antoine | Paris | https://moodle-sante.sorbonne-universite.fr
+Sorbonne Université (sciences) | Paris 6, UPMC, Pierre et Marie Curie, Jussieu, Polytech Sorbonne | Paris | https://moodle-sciences.sorbonne-universite.fr
+Université Bordeaux Montaigne | Bordeaux 3, UBM, Michel de Montaigne | Pessac, Bordeaux | https://e-campus.u-bordeaux-montaigne.fr
+Université Bourgogne Europe | Université de Bourgogne, UBE, Plubel, Polytech Dijon | Dijon, Auxerre, Chalon-sur-Saône, Le Creusot, Nevers | https://plubel.ube.fr
+Université Bretagne Sud | UBS | Lorient, Vannes, Pontivy | https://moodle.univ-ubs.fr
+Université Claude Bernard Lyon 1 | Lyon 1, UCBL, Polytech Lyon | Villeurbanne, Lyon | https://moodle.univ-lyon1.fr
+Université Clermont Auvergne | UCA, Blaise Pascal, Université d'Auvergne | Clermont-Ferrand | https://moodle{AAAA}.uca.fr
+Université Côte d'Azur | UniCA, Université de Nice Sophia Antipolis, Polytech Nice Sophia | Nice, Cannes, Sophia Antipolis | https://lms.univ-cotedazur.fr/{AAAA}
+Université d'Angers | UA, Polytech Angers | Angers, Cholet, Saumur | https://moodle.univ-angers.fr
+Université des Antilles | eCursus, Antilles-Guyane, Guadeloupe, Martinique | Pointe-à-Pitre, Schœlcher | https://ecursus.univ-antilles.fr
+Université d'Artois | | Arras, Béthune, Douai, Lens, Liévin | https://moodle.univ-artois.fr
+Université de Bordeaux | Bordeaux 1, Bordeaux 2, Bordeaux 4, Victor-Segalen, Montesquieu | Talence, Bordeaux, Pessac, Gradignan, Agen, Périgueux | https://moodle.u-bordeaux.fr
+Université de Bretagne Occidentale | UBO, Université de Brest | Brest, Quimper, Morlaix | https://moodleubo.univ-brest.fr/moodle
+Université de Bretagne Occidentale (santé) | UBO, Université de Brest, Médecine | Brest | https://moodlesante.univ-brest.fr/moodle
+Université de Caen Normandie | Unicaen, eCampus | Caen, Cherbourg, Alençon, Lisieux | https://ecampus.unicaen.fr
+Université d'Évry Paris-Saclay | UEVE, Évry-Val d'Essonne, eCampus | Évry-Courcouronnes | https://ecampus.paris-saclay.fr
+Université Grenoble Alpes | UGA, Joseph Fourier, Stendhal, Pierre-Mendès-France | Saint-Martin-d'Hères, Grenoble, Valence | https://cours.univ-grenoble-alpes.fr
+Université Grenoble Alpes (IM²AG) | UGA, Informatique, Mathématiques, UFR IM2AG | Saint-Martin-d'Hères, Grenoble | https://im2ag-moodle.univ-grenoble-alpes.fr
+Université Gustave Eiffel | UGE, UPEM, Paris-Est Marne-la-Vallée | Champs-sur-Marne, Marne-la-Vallée | https://elearning.univ-eiffel.fr
+Université de Haute-Alsace | UHA | Mulhouse, Colmar | https://e-formation.uha.fr
+Université Jean Monnet | UJM, Université de Saint-Étienne, Université de St-Étienne, Mood | Saint-Étienne, Roanne | https://mood.univ-st-etienne.fr
+Université Jean Moulin Lyon 3 | Lyon 3 | Lyon, Bourg-en-Bresse | https://moodle.univ-lyon3.fr
+Université Le Havre Normandie | ULHN, Université du Havre, Eurêka | Le Havre | https://eureka.univ-lehavre.fr
+Université de Lille | Lille 1, Lille 2, Lille 3, Polytech Lille | Lille, Villeneuve-d'Ascq, Roubaix, Tourcoing | https://moodle.univ-lille.fr
+Université de Limoges | Unilim, Communities | Limoges | https://communities.unilim.fr
+Université de Limoges (droit et économie) | Unilim, FDSE | Limoges | https://community-fdse.unilim.fr
+Université de Limoges (ENSIL-ENSCI) | Unilim | Limoges | https://community-ensil-ensci.unilim.fr
+Université de Limoges (INSPÉ) | Unilim | Limoges | https://community-inspe.unilim.fr
+Université de Limoges (IUT du Limousin) | Unilim | Limoges, Brive, Égletons, Tulle | https://community-iut.unilim.fr
+Université de Limoges (lettres) | Unilim, FLSH | Limoges | https://community-flsh.unilim.fr
+Université de Limoges (sciences) | Unilim | Limoges | https://community-sciences.unilim.fr
+Université du Littoral Côte d'Opale | ULCO | Dunkerque, Calais, Boulogne-sur-Mer, Saint-Omer | https://moodle.univ-littoral.fr
+Université de Lorraine | Nancy 1, Nancy 2, Henri Poincaré, Paul Verlaine, Arche, Polytech Nancy | Nancy, Metz, Épinal, Thionville | https://arche.univ-lorraine.fr
+Université Lumière Lyon 2 | Lyon 2 | Lyon, Bron | https://moodle.univ-lyon2.fr
+Université Marie et Louis Pasteur | UMLP, Université de Franche-Comté | Besançon, Belfort, Montbéliard, Vesoul | https://moodle.univ-fcomte.fr
+Université de Montpellier | Montpellier 1, Montpellier 2, Polytech Montpellier | Montpellier, Nîmes, Béziers, Sète | https://moodle.umontpellier.fr
+Université de Montpellier Paul-Valéry | Montpellier 3, UPVM, UMPV | Montpellier, Béziers | https://moodle.univ-montp3.fr
+Université de la Nouvelle-Calédonie | UNC | Nouméa | https://moodle.unc.nc
+Université d'Orléans | Celene, Polytech Orléans | Orléans, Bourges, Chartres, Châteauroux | https://celene.univ-orleans.fr
+Université Paris 1 Panthéon-Sorbonne | Paris 1, EPI | Paris | https://cours.univ-paris1.fr
+Université Paris 1 Panthéon-Sorbonne (droit à distance) | Paris 1, IED, Cavej | Paris | https://cours-ied.univ-paris1.fr
+Université Paris 8 | Vincennes, Paris 8 Vincennes - Saint-Denis | Saint-Denis, Montreuil | https://moodle.univ-paris8.fr
+Université Paris Cité | UPCité, Paris 5, Paris Descartes, Paris 7, Paris Diderot, Université de Paris | Paris | https://moodle.u-pariscite.fr
+Université Paris-Est Créteil | UPEC, Paris 12, Eprel | Créteil, Fontainebleau, Sénart, Vitry-sur-Seine | https://eprel.u-pec.fr
+Université Paris Nanterre | Paris 10, Paris Ouest Nanterre La Défense | Nanterre | https://coursenligne.parisnanterre.fr
+Université Paris-Panthéon-Assas | Paris 2, Assas, Agorassas | Paris, Melun | https://agorassas.assas-universite.fr
+Université Paris-Saclay | Paris 11, Paris-Sud, eCampus, Polytech Paris-Saclay | Orsay, Gif-sur-Yvette, Sceaux, Cachan | https://ecampus.paris-saclay.fr
+Université de Pau et des Pays de l'Adour | UPPA, Elearn | Pau, Bayonne, Anglet, Mont-de-Marsan | https://elearn.univ-pau.fr
+Université de Perpignan Via Domitia | UPVD | Perpignan, Narbonne, Carcassonne | https://cours.univ-perp.fr
+Université de Picardie Jules Verne | UPJV, Université d'Amiens, MesCoursJV | Amiens, Beauvais, Creil, Laon, Saint-Quentin, Soissons | https://mescoursjv.u-picardie.fr/moodle
+Université de Poitiers | Updago | Poitiers, Angoulême, Niort, Châtellerault | https://updago.univ-poitiers.fr
+Université de la Polynésie française | UPF, Espadon, Tahiti | Punaauia | https://espadon.upf.pf
+Université Polytechnique Hauts-de-France | UPHF, Université de Valenciennes, INSA Hauts-de-France | Valenciennes, Cambrai, Maubeuge | https://moodle.uphf.fr
+Université PSL | Paris sciences et lettres, CPES | Paris | https://moodle.psl.eu
+Université de Reims Champagne-Ardenne | URCA | Reims, Troyes, Charleville-Mézières, Châlons-en-Champagne | https://cours.univ-reims.fr
+Université de Rennes | Rennes 1, UR1 | Rennes, Lannion, Saint-Malo, Saint-Brieuc | https://foad.univ-rennes.fr
+Université Rennes 2 | Haute-Bretagne, Cursus | Rennes, Saint-Brieuc | https://cursus.univ-rennes2.fr
+Université de La Réunion (Moodle Central) | | Saint-Denis de La Réunion, Le Tampon, Saint-Pierre | https://moodle-central-{AAAA}.univ-reunion.fr
+Université de La Réunion (Moodle Massive, première année) | L1 | Saint-Denis de La Réunion, Le Tampon, Saint-Pierre | https://moodle-massive-{AAAA}.univ-reunion.fr
+Université de La Réunion (Moodle UNR, à distance) | | Saint-Denis de La Réunion | https://moodle-unr-{AAAA}.univ-reunion.fr
+Université de La Réunion (santé) | Médecine | Saint-Denis de La Réunion, Saint-Pierre | https://moodle-sante.univ-reunion.fr
+Université de Rouen Normandie | URN, UniversiTICE | Mont-Saint-Aignan, Rouen, Évreux, Elbeuf | https://universitice.univ-rouen.fr
+Université Savoie Mont Blanc | USMB, Université de Savoie, Polytech Annecy-Chambéry | Chambéry, Annecy, Le Bourget-du-Lac | https://moodle.univ-smb.fr
+Université Sorbonne Nouvelle | Paris 3, iCampus | Paris | https://icampus.univ-paris3.fr
+Université Sorbonne Paris Nord | Paris 13, USPN | Villetaneuse, Bobigny, Saint-Denis, Argenteuil | https://moodle.univ-spn.fr
+Université de Strasbourg | Unistra | Strasbourg, Haguenau, Schiltigheim | https://moodle.unistra.fr
+Université de Toulon | UTLN | La Garde, Toulon, Draguignan | https://moodle.univ-tln.fr
+Université de Toulouse | Toulouse 3, Paul Sabatier, UT3, UPS | Toulouse, Castres, Tarbes, Auch | https://moodle.utoulouse.fr
+Université Toulouse Capitole | Toulouse 1, UT1 | Toulouse, Montauban, Rodez | https://cours{AA}-{AA+1}.ut-capitole.fr
+Université Toulouse Capitole (à distance) | Toulouse 1, UT1, EEDU | Toulouse | https://foad.ut-capitole.fr
+Université Toulouse - Jean Jaurès | Toulouse 2, UT2J, Le Mirail, Iris | Toulouse, Foix, Figeac, Montauban | https://iris.univ-tlse2.fr
+Université de Tours | François-Rabelais, Celene, Polytech Tours | Tours, Blois | https://celene.univ-tours.fr
+Université de Versailles Saint-Quentin-en-Yvelines | UVSQ, eCampus | Versailles, Guyancourt, Vélizy, Mantes, Rambouillet | https://ecampus.paris-saclay.fr
+
+# Écoles et instituts publics
+AgroParisTech | eCampus | Palaiseau | https://ecampus.paris-saclay.fr
+Arts et Métiers | ENSAM, Savoir | Paris, Aix-en-Provence, Angers, Bordeaux, Châlons-en-Champagne, Cluny, Lille, Metz | https://savoir.ensam.eu/moodle
+Bordeaux INP | ENSEIRB-MATMECA, ENSC, ENSEGID, ENSTBB, IPB | Talence, Bordeaux | https://moodle.bordeaux-inp.fr
+Centrale Lille | École centrale de Lille, ENSCL, ITEEM | Villeneuve-d'Ascq, Lille | https://moodle.centralelille.fr
+Centrale Méditerranée | École centrale de Marseille | Marseille, Nice | https://moodle.centrale-med.fr
+Centrale Nantes | École centrale de Nantes, Hippocampus | Nantes | https://hippocampus.ec-nantes.fr
+CentraleSupélec | Centrale Paris, Supélec, Edunao | Gif-sur-Yvette, Rennes, Metz | https://centralesupelec.edunao.com
+Chimie ParisTech - PSL | École nationale supérieure de chimie de Paris | Paris | https://moodle.psl.eu
+Clermont Auvergne INP (SIGMA) | SIGMA Clermont, IFMA | Aubière, Clermont-Ferrand | https://moodle2.ifma.fr/moodle
+Cnam Paris | Conservatoire national des arts et métiers | Paris | https://par.moodle.lecnam.net
+École de l'air et de l'espace | | Salon-de-Provence | https://moodle.ecole-air.fr
+École des Ponts ParisTech | ENPC, École nationale des ponts et chaussées, Educnet | Champs-sur-Marne | https://educnet.enpc.fr
+École du Louvre | | Paris | https://lms.ecoledulouvre.fr
+École nationale des chartes - PSL | | Paris | https://moodle.psl.eu
+École nationale supérieure de chimie de Rennes | ENSCR | Rennes | https://e-learning.ensc-rennes.fr
+École nationale supérieure de paysage | ENSP | Versailles, Marseille | https://moodle.ecole-paysage.fr
+École nationale vétérinaire d'Alfort | EnvA, EVE | Maisons-Alfort | https://eve.vet-alfort.fr
+École nationale vétérinaire de Toulouse | ENVT | Toulouse | https://moodle.envt.fr
+École navale | | Lanvéoc, Brest | https://cours.ecole-navale.fr
+École polytechnique | X, Polytechnique | Palaiseau | https://moodle.polytechnique.fr
+EHESP | École des hautes études en santé publique | Rennes | https://campus.ehesp.fr
+EHESS | École des hautes études en sciences sociales | Paris, Aubervilliers, Marseille | https://moodle.ehess.fr
+ENAC | École nationale de l'aviation civile | Toulouse | https://e-campus.enac.fr/moodle
+ENIB | École nationale d'ingénieurs de Brest | Plouzané, Brest | https://moodle.enib.fr
+ENS de Lyon | École normale supérieure de Lyon | Lyon | https://etudes.ens-lyon.fr
+ENS Paris-Saclay | École normale supérieure Paris-Saclay, ENS Cachan, eCampus | Gif-sur-Yvette | https://ecampus.paris-saclay.fr
+ENS - PSL | École normale supérieure, ENS Ulm | Paris | https://moodle.psl.eu
+ENSA Clermont-Ferrand | École nationale supérieure d'architecture de Clermont-Ferrand | Clermont-Ferrand | https://moodle2.clermont-fd.archi.fr
+ENSA Marseille | École nationale supérieure d'architecture de Marseille | Marseille | https://moodle.marseille.archi.fr
+ENSA Montpellier | École nationale supérieure d'architecture de Montpellier | Montpellier | https://moodle{AA}.montpellier.archi.fr
+ENSA Nancy | École nationale supérieure d'architecture de Nancy | Nancy | https://moodle.nancy.archi.fr
+ENSA Toulouse | École nationale supérieure d'architecture de Toulouse | Toulouse | https://moodle.toulouse.archi.fr/moodle
+ENSAE Paris | École nationale de la statistique et de l'administration économique, IP Paris | Palaiseau | https://moodle.ip-paris.fr
+ENSAI | École nationale de la statistique et de l'analyse de l'information | Bruz, Rennes | https://foad-moodle.ensai.fr
+ENSAIT | École nationale supérieure des arts et industries textiles | Roubaix | https://moodle.ensait.fr
+ENSAP Lille | École nationale supérieure d'architecture et de paysage de Lille | Villeneuve-d'Ascq, Lille | https://moodle.lille.archi.fr
+ENSEA | École nationale supérieure de l'électronique et de ses applications | Cergy | https://moodle.ensea.fr
+ENSFEA | École nationale supérieure de formation de l'enseignement agricole, Univert | Castanet-Tolosan, Toulouse | https://moodle.ensfea.fr
+ENSICAEN | École nationale supérieure d'ingénieurs de Caen | Caen | https://foad.ensicaen.fr
+ENSIIE | École nationale supérieure d'informatique pour l'industrie et l'entreprise | Évry-Courcouronnes | https://cours.ensiie.fr
+Enssib | École nationale supérieure des sciences de l'information et des bibliothèques | Villeurbanne, Lyon | https://moodle.enssib.fr
+ENSTA (campus de Brest) | ENSTA Bretagne | Brest | https://moodle.ensta-bretagne.fr
+ENSTA (campus de Paris-Saclay) | ENSTA Paris, IP Paris | Palaiseau | https://moodle.ip-paris.fr
+EPHE - PSL | École pratique des hautes études | Paris | https://moodle.psl.eu
+ESPCI Paris - PSL | École supérieure de physique et de chimie industrielles | Paris | https://moodle.psl.eu
+EURECOM | | Biot, Sophia Antipolis | https://moodle.eurecom.fr
+Grenoble INP - UGA | Ensimag, Ense3, Phelma, Pagora, Esisar, Polytech Grenoble, INPG | Grenoble, Valence | https://moodle.grenoble-inp.fr
+IMT Mines Albi | École des mines d'Albi-Carmaux | Albi | https://campus.mines-albi.fr
+INSA Centre-Val de Loire | INSA CVL, Institut national des sciences appliquées Centre-Val de Loire, Celene | Bourges, Blois | https://celene.insa-cvl.fr
+INSA Rennes | Institut national des sciences appliquées de Rennes | Rennes | https://moodleng.insa-rennes.fr
+INSA Rouen Normandie | Institut national des sciences appliquées de Rouen | Saint-Étienne-du-Rouvray, Rouen | https://moodle.insa-rouen.fr
+INSA Strasbourg | Institut national des sciences appliquées de Strasbourg | Strasbourg | https://moodle.insa-strasbourg.fr
+Inalco | Institut national des langues et civilisations orientales, Langues O' | Paris | https://moodle.inalco.fr
+INSEI | INSHEA | Suresnes | https://elearning.insei.fr
+INSPÉ de Bretagne | ESPE de Bretagne | Rennes, Brest, Quimper, Saint-Brieuc, Vannes | https://moodle.inspe-bretagne.fr
+Institut Agro Montpellier | Montpellier SupAgro | Montpellier, Florac | https://moodle.supagro.fr/moodle
+Institut Agro Rennes-Angers | Agrocampus Ouest | Rennes, Angers | https://tice.agrocampus-ouest.fr
+Institut national universitaire Champollion | INU Champollion, Jean-François Champollion | Albi, Rodez, Castres | https://moodle.univ-jfc.fr
+Institut d'optique | SupOptique, IOGS, eCampus | Palaiseau, Bordeaux, Saint-Étienne | https://ecampus.paris-saclay.fr
+Institut Polytechnique de Paris | IP Paris, École polytechnique, ENSTA, ENSAE, Télécom Paris, Télécom SudParis | Palaiseau | https://moodle.ip-paris.fr
+ISAE-ENSMA | École nationale supérieure de mécanique et d'aérotechnique | Chasseneuil-du-Poitou, Poitiers | https://moodle.ensma.fr
+Mines Paris - PSL | École des mines de Paris | Paris, Fontainebleau | https://moodle.psl.eu
+Mines Saint-Étienne | École des mines de Saint-Étienne, Mines de St-Étienne, EMSE | Saint-Étienne, Gardanne | https://ecampus.emse.fr
+Muséum national d'histoire naturelle | MNHN | Paris | https://edu.mnhn.fr
+Observatoire de Paris - PSL | | Paris, Meudon | https://moodle.psl.eu
+Oniris VetAgroBio | École vétérinaire de Nantes | Nantes | https://connect.oniris-nantes.fr
+Sciences Po | IEP de Paris, Sciences Po Paris | Paris | https://moodle.sciences-po.fr
+Sciences Po Bordeaux | IEP de Bordeaux | Pessac, Bordeaux | https://moodle.sciencespobordeaux.fr
+Sciences Po Lille | IEP de Lille | Lille | https://moodle.sciencespo-lille.eu
+Sciences Po Lyon | IEP de Lyon | Lyon, Saint-Étienne | https://cours.sciencespo-lyon.fr
+Sciences Po Rennes | IEP de Rennes | Rennes, Caen | https://plateforme-enseignement.sciencespo-rennes.fr
+Sciences Po Toulouse | IEP de Toulouse | Toulouse | https://cours.sciencespo-toulouse.fr
+Télécom Paris | ENST, IP Paris | Palaiseau | https://moodle.ip-paris.fr
+Télécom SudParis et IMT-BS | TSP, Institut Mines-Télécom Business School, IP Paris | Évry-Courcouronnes, Palaiseau | https://moodle.ip-paris.fr
+Toulouse INP | ENSEEIHT, N7, ENSAT, ENSIACET, INPT | Toulouse | https://moodle.inp-toulouse.fr
+Université de technologie de Belfort-Montbéliard | UTBM | Sevenans, Belfort, Montbéliard | https://moodle.utbm.fr
+Université de technologie de Compiègne | UTC | Compiègne | https://moodle.utc.fr
+Université de technologie de Troyes | UTT | Troyes | https://moodle.utt.fr
+Université de technologie Tarbes Occitanie Pyrénées | UTTOP, ENIT | Tarbes | https://moodle.enit.fr
+
+# Autres écoles
+3iL Ingénieurs | | Limoges, Rodez | https://moodle.3il.fr
+Builders École d'ingénieurs | ESITC Caen | Épron, Caen, Lyon | https://ecampus.builders-ingenieurs.fr
+CESI | | Paris, Nanterre, Lyon, Rouen, Toulouse | https://moodle.cesi.fr
+Clermont School of Business | ESC Clermont | Clermont-Ferrand | https://lms.clermont-sb.fr
+CPE Lyon | École supérieure de chimie physique électronique de Lyon | Villeurbanne, Lyon | https://e-campus.cpe.fr
+De Vinci Higher Education | Pôle Léonard de Vinci, ESILV, EMLV, IIM | Courbevoie, La Défense, Nantes, Montpellier | https://learning.devinci.fr
+EBI | École de biologie industrielle | Cergy | https://moodle.ebi-edu.com
+ECAM LaSalle | École catholique des arts et métiers | Lyon | https://moodle.ecam.fr
+ECAM Rennes | ECAM Louis de Broglie | Bruz, Rennes | https://moodle.ecam-ldb.fr
+École d'ingénieurs de Purpan | | Toulouse | https://moodle.purpan.fr
+École supérieure du bois | ESB | Nantes | https://moodle.esb-campus.fr
+Efrei | | Villejuif, Paris, Bordeaux | https://moodle.myefrei.fr
+EIGSI | | La Rochelle, Casablanca | https://pedagogie.eigsi.fr
+emlyon business school | EM Lyon | Lyon, Écully | https://learn.em-lyon.com
+EPF | | Cachan, Montpellier, Troyes, Dijon, Saint-Nazaire | https://moodle.epf.fr
+EPITA | École pour l'informatique et les techniques avancées | Le Kremlin-Bicêtre, Lyon, Rennes, Strasbourg, Toulouse | https://moodle.epita.fr
+ESAIP | | Angers, Aix-en-Provence, Dijon, Reims | https://moodle.esaip.org
+ESCOM | École supérieure de chimie organique et minérale | Compiègne | https://moodle.escom.fr
+ESIEA | | Paris, Ivry-sur-Seine, Laval | https://learning.esiea.fr
+ESME | ESME Sudria | Ivry-sur-Seine, Paris, Lille, Lyon, Bordeaux | https://moodle.esme.fr
+ESSCA | | Angers, Paris, Aix-en-Provence, Lyon, Bordeaux, Strasbourg | https://moodle.essca.fr
+ESSEC | | Cergy | https://moodle.essec.fr
+ESTIA (bachelors) | | Bidart, Bayonne | https://bachelors.estia.fr
+ESTIA (ingénieurs) | | Bidart, Bayonne | https://ingenieurs.estia.fr
+Grenoble École de management | GEM | Grenoble, Paris | https://moodle.grenoble-em.com
+HEC Paris | École des hautes études commerciales | Jouy-en-Josas | https://lms.hec.fr
+Icam | Institut catholique d'arts et métiers | Lille, Nantes, Toulouse, Paris, Vannes, La Roche-sur-Yon | https://moodle.icam.fr
+IÉSEG | | Lille, Paris | https://mycourses.ieseg.fr
+Institut catholique de Toulouse | ICT | Toulouse | https://moodle.ict-toulouse.fr
+IPSA | Institut polytechnique des sciences avancées | Ivry-sur-Seine, Toulouse, Lyon | https://moodle.ipsa.fr
+Isep | Institut supérieur d'électronique de Paris | Paris, Issy-les-Moulineaux | https://moodle.isep.fr
+ISTOM | | Angers | https://moodle.istom.fr
+Junia | HEI, ISA Lille, ISEN Lille | Lille, Bordeaux, Châteauroux | https://junia-learning.com
+Montpellier Business School | MBS | Montpellier | https://elearning.mbs-education.com
+Omnes Education | ECE, INSEEC, ESCE, HEIP, Sup de Pub, Boostcamp | Paris, Lyon, Bordeaux | https://boostcamp.omneseducation.com
+Rennes School of Business | ESC Rennes | Rennes | https://moodle.rennes-sb.com
+SKEMA Business School | | Lille, Sophia Antipolis, Paris | https://moodle.skema.edu
+Sup'Biotech | Institut Sup'Biotech de Paris | Villejuif, Lyon | https://moodle.supbiotech.fr
+
+# Belgique, Suisse, Québec
+EPFL | École polytechnique fédérale de Lausanne, Suisse | Lausanne | https://moodle.epfl.ch
+ÉTS | École de technologie supérieure, Québec, Canada | Montréal | https://ena.etsmtl.ca
+HES-SO | Haute école spécialisée de Suisse occidentale, Cyberlearn, Suisse | Delémont, Fribourg, Genève, Lausanne, Neuchâtel, Sion | https://cyberlearn.hes-so.ch
+UCLouvain | Université catholique de Louvain, Belgique | Louvain-la-Neuve, Bruxelles | https://moodle.uclouvain.be
+Université de Fribourg | Unifr, Suisse | Fribourg | https://moodle.unifr.ch
+Université de Genève | UNIGE, Suisse | Genève | https://moodle.unige.ch
+Université de Lausanne | Unil, Suisse | Lausanne | https://moodle.unil.ch
+Université libre de Bruxelles | ULB, Université virtuelle, Belgique | Bruxelles | https://uv.ulb.ac.be
+Université de Mons | UMONS, Belgique | Mons, Charleroi | https://moodle.umons.ac.be
+Université de Namur | UNamur, WebCampus, Belgique | Namur | https://webcampus.unamur.be
+Université de Neuchâtel | UniNE, Suisse | Neuchâtel | https://moodle.unine.ch
+Université du Québec à Chicoutimi | UQAC, Québec, Canada | Chicoutimi | https://moodle.uqac.ca
+Université du Québec à Trois-Rivières | UQTR, Québec, Canada | Trois-Rivières | https://moodle.uqtr.ca
+Université du Québec en Abitibi-Témiscamingue | UQAT, Québec, Canada | Rouyn-Noranda | https://moodle.uqat.ca
+Université du Québec en Outaouais | UQO, Québec, Canada | Gatineau | https://moodle.uqo.ca
+
+# Moodle confirmés, mais réservés aux navigateurs : l'installation l'explique
+Polytechnique Montréal | Québec, Canada | Montréal | https://moodle.polymtl.ca
+Université Concordia | Concordia University, Québec, Canada | Montréal | https://moodle.concordia.ca/moodle
+Université du Luxembourg | uni.lu | Esch-sur-Alzette, Luxembourg | https://moodle.uni.lu
+Université de Montréal | UdeM, StudiUM, Québec, Canada | Montréal | https://studium.umontreal.ca
+Université de Sherbrooke | UdeS, Québec, Canada | Sherbrooke | https://moodle.usherbrooke.ca
+
+# Adresses connues, mais sans réponse lors de la vérification de décembre 2026 (accès limité au réseau de l'établissement ?)
+Université de Mayotte | | Dembeni | https://moodle.univ-mayotte.fr
+ENSA Normandie | École nationale supérieure d'architecture de Normandie | Darnétal, Rouen | https://moodle.rouen.archi.fr
+ENSA Strasbourg | École nationale supérieure d'architecture de Strasbourg | Strasbourg | https://moodle.strasbourg.archi.fr
+ENSCM | École nationale supérieure de chimie de Montpellier | Montpellier | https://moodle.enscm.fr
+ENTPE | École nationale des travaux publics de l'État | Vaulx-en-Velin, Lyon | https://moodle.entpe.fr
+ESIGELEC | | Saint-Étienne-du-Rouvray, Rouen | https://moodle.esigelec.fr
+IMT Atlantique | Télécom Bretagne, Mines Nantes | Brest, Nantes, Rennes | https://moodle.imt-atlantique.fr
+INSA Lyon | Institut national des sciences appliquées de Lyon | Villeurbanne, Lyon | https://moodle.insa-lyon.fr
+INSA Toulouse | Institut national des sciences appliquées de Toulouse | Toulouse | https://moodle.insa-toulouse.fr
+ISAE-SUPAERO | Institut supérieur de l'aéronautique et de l'espace | Toulouse | https://lms.isae-supaero.fr
+Sciences Po Aix | IEP d'Aix-en-Provence | Aix-en-Provence | https://moodle.sciencespo-aix.fr

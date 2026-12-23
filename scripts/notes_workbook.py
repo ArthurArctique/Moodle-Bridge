@@ -144,6 +144,9 @@ def write(request):
 
 
 def main():
+    if os.name == "nt":  # le pont écrit et lit en UTF-8, pas dans la page de codes de Windows
+        for stream in (sys.stdin, sys.stdout, sys.stderr):
+            stream.reconfigure(encoding="utf-8")
     try:
         return write(json.load(sys.stdin))
     except Exception as exc:  # noqa: BLE001 — toujours répondre en JSON au pont

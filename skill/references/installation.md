@@ -6,14 +6,14 @@ Pour l'agent qui accompagne une installation. Les étapes sont détaillées pour
 
 `install.py`, à la racine du dépôt, équivaut à `scripts/moodle_bridge.py init`. Il enchaîne les étapes suivantes :
 
-1. **Site** : l'utilisateur colle l'adresse de son Moodle, n'importe quelle page convient. L'assistant vérifie que l'API de l'appli mobile est ouverte et repère le type de connexion.
+1. **Site** : l'utilisateur cherche son établissement par son nom, sa ville ou son sigle, ou colle l'adresse de n'importe quelle page de son Moodle. L'assistant vérifie que l'API de l'appli mobile est ouverte et repère le type de connexion.
 2. **Dossier des cours** : `~/Moodle` par défaut, ou un sous-dossier d'un coffre Obsidian existant.
 3. **Coffre Obsidian** : `Tableau de bord/` dans le dossier des cours par défaut. Si Obsidian est installé et que le dossier des cours n'est dans aucun coffre, l'assistant y crée `.obsidian` pour qu'Obsidian l'ouvre comme coffre. Les textes vont dans `.moodle-bridge/textes/`.
-4. **IA** (éditions `main` et `cli-ia`) : aucune, Claude Code, Codex, Gemini ou une autre commande. L'assistant ne propose que les commandes présentes sur la machine.
+4. **IA** (éditions `main` et `cli-ia`) : aucune, avec un compte (Claude Code, Codex, Gemini), locale (Ollama, LM Studio, Strata, avec le modèle et son raisonnement) ou une autre commande. L'assistant ne propose que les outils présents sur la machine ; `ai install --engine E` en installe un.
 5. **Fréquence** : 120 min par défaut, 15 min au minimum.
 6. **Connexion à Moodle** : voir plus bas. Le jeton est vérifié auprès de Moodle.
 7. **Cours** : tous les cours où l'utilisateur est inscrit, chacun dans un dossier tiré de son nom court. L'utilisateur peut en exclure.
-8. **Première synchronisation**, **tâche planifiée**, puis selon l'édition l'**application** macOS et le **skill**.
+8. **Première synchronisation**, **tâche planifiée**, puis selon l'édition l'**application** (macOS, Windows) et le **skill**.
 
 Relancer l'assistant sur un dossier déjà installé met l'installation à jour : les cours et réglages existants sont conservés, les nouveaux cours ajoutés.
 
@@ -23,21 +23,22 @@ Utile quand c'est l'agent qui pose les questions. Les réponses sont passées en
 
 | Clé | Valeur | Défaut |
 |---|---|---|
-| `site` | adresse du Moodle (obligatoire) | — |
+| `site` | adresse du Moodle (obligatoire) ; `find-site <nom> --json` donne celle d'un établissement, ou rien s'il n'est pas dans la liste | — |
 | `env` | dossier des cours | `~/Moodle` |
 | `reuse` | mettre à jour une installation existante dans `env` | `true` |
 | `vault` | dossier des notes Obsidian générées, relatif à `env` (`null` ou `"aucun"` : pas de coffre) | `Tableau de bord` |
 | `index` | ancien tableau de bord en un fichier, relatif à `env` | `null` |
 | `texts_dir` | dossier des textes, relatif à `env` | `.moodle-bridge/textes` |
-| `engine` | `none`, `claude-cli`, `codex-cli`, `gemini-cli`, `command` | la première commande trouvée, sinon `none` |
-| `command` | chemin de `claude`, `codex`, `agy` ou `gemini`, ou commande complète pour `command` (liste ou chaîne ; `{model}` y est remplacé) | trouvé dans le `PATH` |
-| `model` | modèle de l'IA | petit modèle par défaut du moteur |
+| `engine` | `none`, `claude-cli`, `codex-cli`, `gemini-cli`, `ollama`, `lmstudio`, `strata`, `command` | la première commande trouvée, sinon `none` |
+| `command` | chemin de `claude`, `codex`, `agy`, `gemini`, `ollama`, `lms` ou `strata`, ou commande complète pour `command` (liste ou chaîne ; `{model}` y est remplacé) | trouvé dans le `PATH` |
+| `model` | modèle de l'IA (IA locale : un de ceux que donne `ai models --engine E --json`) | petit modèle par défaut du moteur ; IA locale : le premier de la liste |
+| `reasoning` | IA locale : niveau de raisonnement, parmi ceux du modèle | celui du modèle ; le niveau conseillé si `model` est absent |
 | `mode` | `classify` (dossiers CM/TD/TP, avec IA) ou `mirror` (sections Moodle) | `classify` avec IA, sinon `mirror` |
 | `interval` | minutes entre deux synchronisations | `120` |
 | `exclude_courses` | identifiants Moodle des cours à ne pas suivre | `[]` |
 | `first_sync` | lancer la première synchronisation | `true` |
 | `schedule` | installer la tâche planifiée (**accord de l'utilisateur requis**) | `true` |
-| `menubar` | installer l'application macOS (**accord requis**) | `true` |
+| `menubar` | installer l'application, macOS ou Windows (**accord requis**) | `true` |
 | `skill` | `claude`, `codex`, `both` ou `none` | `none` |
 
 Exemple :
@@ -68,7 +69,7 @@ La variable d'environnement `MOODLE_BRIDGE_TOKEN`, si elle existe, est prioritai
 
 C'est toujours **l'utilisateur** qui lance `token`, dans son propre terminal. L'agent ne demande ni mot de passe ni jeton dans la conversation, ne lit pas le coffre et ne copie jamais un jeton dans une commande.
 
-Si le site refuse l'appli mobile (`enablewebservices` ou `enablemobilewebservice` désactivés), le pont ne peut pas fonctionner. Seul l'établissement peut l'activer.
+Si le site refuse l'appli mobile (`enablewebservices` ou `enablemobilewebservice` désactivés) ou n'accepte que les navigateurs (protection anti-robots), le pont ne peut pas fonctionner. Seul l'établissement peut y remédier : n'essaie pas de contourner la protection.
 
 ## Installer dans un espace de travail existant
 
@@ -92,10 +93,11 @@ L'assistant convient à un dossier neuf. Pour brancher le pont sur une arboresce
 
 Pour un premier passage sur une arborescence existante, lancer d'abord `sync --dry-run`. Présenter ensuite le plan, ajouter les corrections dans `overrides`, puis lancer `sync`.
 
-## Application de barre des menus (macOS, édition `main`)
+## Application (macOS et Windows, édition `main`)
 
-- **Prérequis** : macOS 13 ou plus récent, et `swiftc`. S'il manque, l'utilisateur lance lui-même `xcode-select --install`.
-- **Installation** : `menubar install --config …` compile l'application sur place, l'installe dans `~/Applications/Moodle Bridge.app` et la lance. Une seule application sert tous les environnements du Mac.
+- **Prérequis sur Windows** : Windows 10 ou 11, et un Python qui ne vient pas du Microsoft Store. Le compilateur C# est livré avec le système.
+- **Prérequis sur Mac** : macOS 13 ou plus récent, et `swiftc`. S'il manque, l'utilisateur lance lui-même `xcode-select --install`.
+- **Installation** : `menubar install --config …` compile l'application sur place, l'installe dans `~/Applications/Moodle Bridge.app` (Mac) ou `%LOCALAPPDATA%\Programs\Moodle Bridge` (Windows) et la lance. Une seule application sert tous les environnements de l'ordinateur.
 - **Ouverture à la connexion** : c'est l'utilisateur qui l'active, dans le menu ⋯ du panneau.
 
 ## Skill des agents

@@ -25,6 +25,7 @@ struct Probe: Decodable {
     let vaults: [String]
     let engines: [AiEngine]
     let installs: [String]
+    let sites: SiteDirectory
 }
 
 struct SiteInfo: Decodable {
@@ -85,7 +86,7 @@ struct SetupError: LocalizedError {
 enum BridgeRuntime {
     static let support = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/Moodle Bridge", isDirectory: true)
-    /// Une application lancée depuis le Finder n'a qu'un PATH minimal : le pont y cherche Claude Code, Codex et Gemini.
+    /// Une application lancée depuis le Finder n'a qu'un PATH minimal : le pont y cherche les outils d'IA.
     static let searchPath = (["~/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"].map { NSString(string: $0).expandingTildeInPath }
         + ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]).joined(separator: ":")
 
@@ -321,8 +322,9 @@ final class SetupModel: ObservableObject {
     @Published private(set) var translocated = false
     @Published private(set) var probe: Probe?
     private var cli = BridgeCLI(base: [])
-    // Ton Moodle
-    @Published var siteInput = ""
+    // Ton Moodle : un établissement choisi dans l'annuaire, ou une adresse
+    @Published private(set) var siteInput = ""
+    @Published private(set) var picked: School?
     @Published private(set) var site: SiteInfo?
     private var siteCheckedFor: String?
     // Dossiers
@@ -331,9 +333,15 @@ final class SetupModel: ObservableObject {
     @Published var vaultOn = true
     @Published var vaultName = "Tableau de bord"
     // IA
-    @Published var engine = "none"
-    @Published var model: String?
+    @Published private(set) var engine = "none"
+    @Published private(set) var model: String?
+    @Published var reasoning: String?
+    @Published private(set) var aiModels = AiModels()
+    @Published private(set) var inTerminal: String?  // ce qui se passe dans la fenêtre du Terminal ouverte d'ici
     @Published var classify = true
+    private var chosen = false, glancing = false  // choix fait par l'utilisateur ; vérification discrète en cours
+    private var probed = Date.distantPast
+    private var aiTurn = 0
     // Connexion
     @Published private(set) var configPath: String?
     @Published private(set) var launch: LaunchInfo?
@@ -385,7 +393,7 @@ final class SetupModel: ObservableObject {
 
     var primaryTitle: String {
         switch step {
-        case .site: return siteVerified ? "Continuer" : "Vérifier"
+        case .site: return siteVerified || siteAddress == nil ? "Continuer" : "Vérifier"
         case .login where renewal != nil: return "Terminer"
         case .options: return "Installer"
         case .install: return failed ? "Réessayer" : "Installation…"
@@ -398,9 +406,10 @@ final class SetupModel: ObservableObject {
         guard busy == nil else { return false }
         switch step {
         case .welcome: return checked && python != nil && probe != nil && !translocated
-        case .site: return !siteInput.trimmingCharacters(in: .whitespaces).isEmpty
+        case .site: return siteAddress != nil
         case .folders: return !envPath.isEmpty && (!vaultOn || !vaultName.trimmingCharacters(in: .whitespaces).isEmpty)
-        case .ai, .options, .done: return true
+        case .ai: return model != nil || selectedEngine?.isLocal != true
+        case .options, .done: return true
         case .login: return connectedAs != nil && !reconnecting
         case .courses: return excluded.count < courses.count
         case .install: return failed
@@ -417,7 +426,9 @@ final class SetupModel: ObservableObject {
         case .welcome: step = .site
         case .site:
             if siteVerified { step = .folders } else { Task { await checkSite() } }
-        case .folders: step = .ai
+        case .folders:
+            step = .ai
+            glance()
         case .ai:
             step = .login
             Task { await prepareLogin() }
@@ -436,6 +447,7 @@ final class SetupModel: ObservableObject {
     func back() {
         error = nil
         if let previous = Step(rawValue: step.rawValue - 1) { step = previous }
+        glance()
     }
 
     // MARK: Bienvenue
@@ -456,11 +468,8 @@ final class SetupModel: ObservableObject {
             let script = try await Task.detached { try BridgeRuntime.script() }.value
             cli = BridgeCLI(base: [found.path, "-I", script])
             let probe = try await cli.call(Probe.self, ["init", "--probe"])
-            self.probe = probe
+            adopt(probe)
             envPath = probe.defaultEnv
-            let ready = probe.engines.first { $0.needsAccount && $0.installed && $0.loggedIn == true }
-            engine = ready?.id ?? "none"
-            model = ready?.models.first?.id
         } catch {
             self.error = error.localizedDescription
         }
@@ -472,12 +481,35 @@ final class SetupModel: ObservableObject {
 
     // MARK: Ton Moodle
 
+    /// Adresse à vérifier ; nil tant que le champ contient un nom à chercher.
+    private var siteAddress: String? { picked?.site ?? (SiteDirectory.isAddress(siteInput) ? siteInput : nil) }
+
+    /// Établissements qui correspondent à ce qui est tapé.
+    var suggestions: [School] { siteAddress == nil ? probe?.sites.search(siteInput) ?? [] : [] }
+
+    func city(of school: School) -> String { probe?.sites.city(of: school, for: siteInput) ?? "" }
+
+    func typeSite(_ text: String) {
+        guard text != siteInput else { return }
+        siteInput = text
+        picked = nil
+        error = nil
+    }
+
+    func pickSite(_ school: School) {
+        siteInput = school.name
+        picked = school
+        error = nil
+        Task { await checkSite() }
+    }
+
     func checkSite() async {
+        guard let address = siteAddress else { return }
         busy = "Vérification du site…"
         defer { busy = nil }
         let input = siteInput
         do {
-            let info = try await cli.call(SiteInfo.self, ["check-site", "--site", input, "--json"])
+            let info = try await cli.call(SiteInfo.self, ["check-site", "--site", address, "--json"])
             guard info.usable else {
                 site = nil
                 error = "\(info.sitename ?? info.site) n'autorise pas l'appli mobile Moodle : le pont ne peut pas s'y "
@@ -541,9 +573,103 @@ final class SetupModel: ObservableObject {
 
     var selectedEngine: AiEngine? { engines.first { $0.id == engine } }
 
-    func choose(_ candidate: AiEngine) {
+    /// État des IA de ce Mac. Le choix de l'utilisateur reste ; sans choix, la première IA connectée à un compte est proposée.
+    private func adopt(_ found: Probe) {
+        probe = found
+        probed = Date()
+        var candidate = engines.first(where: { $0.id == engine && $0.installed }) ?? engines.first(where: { $0.id == "none" })
+        if !chosen && engine == "none" {
+            candidate = engines.first(where: { $0.isAccount && $0.installed && $0.loggedIn == true }) ?? candidate
+        }
+        if let candidate { pick(candidate) }
+    }
+
+    /// Retient l'outil, avec son premier modèle ; garde le modèle déjà choisi s'il existe encore.
+    private func pick(_ candidate: AiEngine) {
+        let same = engine == candidate.id
         engine = candidate.id
-        model = candidate.models.first?.id
+        if same && (!aiModels.known(candidate) || aiModels.of(candidate).contains(where: { $0.id == model })) { return }
+        pickModel(aiModels.of(candidate).first)
+    }
+
+    /// Un modèle, avec le raisonnement que le pont conseille pour lui.
+    func pickModel(_ picked: AiModel?) {
+        model = picked?.id
+        reasoning = picked?.advised
+    }
+
+    func choose(_ candidate: AiEngine) {
+        chosen = true
+        pick(candidate)
+        guard candidate.isLocal, !aiModels.known(candidate) else { return }
+        readAI(Self.reading(candidate)) { [self] in try await readModels(candidate) }
+    }
+
+    private static func reading(_ engine: AiEngine) -> String { "Lecture des modèles de \(engine.label)…" }
+
+    /// Une lecture de cette étape, en arrière-plan. Une lecture plus récente reprend l'affichage.
+    private func readAI(_ label: String, _ work: @escaping @MainActor () async throws -> Void) {
+        aiTurn += 1
+        let turn = aiTurn
+        busy = label
+        error = nil
+        Task {
+            var problem: String?
+            do { try await work() } catch let failure { problem = failure.localizedDescription }
+            guard turn == self.aiTurn else { return }
+            self.busy = nil
+            self.error = problem
+        }
+    }
+
+    /// Le pont démarre l'outil s'il est arrêté, le temps de lire ses modèles.
+    private func readModels(_ candidate: AiEngine) async throws {
+        let list = try await cli.call(AiModelList.self, ["ai", "models", "--engine", candidate.id, "--json"])
+        aiModels.set(list)
+        if engine == candidate.id { pick(candidate) }
+    }
+
+    /// Relit les IA de ce Mac sans toucher au reste. `wanted` : l'outil que l'utilisateur vient d'installer ou de connecter.
+    func refreshEngines(_ wanted: String? = nil) {
+        aiModels.forget()
+        readAI("Recherche des IA installées…") { [self] in
+            let found = try await cli.call(Probe.self, ["init", "--probe"])
+            adopt(found)
+            if let ready = engines.first(where: { $0.id == wanted }), ready.installed, !ready.loggedOut {
+                chosen = true
+                pick(ready)
+            }
+            guard let selected = selectedEngine, selected.isLocal, !aiModels.known(selected) else { return }
+            busy = Self.reading(selected)
+            try await readModels(selected)
+        }
+    }
+
+    /// La fenêtre revient au premier plan : une IA a pu être installée entre-temps. Vérification discrète, qui ne bloque rien.
+    func glance() {
+        guard step == .ai, busy == nil, !glancing, Date().timeIntervalSince(probed) > 3 else { return }
+        glancing = true
+        Task {
+            let found = try? await cli.call(Probe.self, ["init", "--probe"])  // « Actualiser » dirait l'erreur à l'écran
+            glancing = false
+            probed = Date()
+            if let found, step == .ai, busy == nil, found.engines != probe?.engines { adopt(found) }
+        }
+    }
+
+    /// Installe, connecte ou complète un outil dans le Terminal, puis relit les IA quand c'est fini.
+    func openTerminal(_ task: AiTask, _ candidate: AiEngine) {
+        let title = task.title(candidate)
+        do {
+            try AiTerminal.open(cli.base + ["ai", task.rawValue, "--engine", candidate.id], title: title) { [weak self] in
+                guard let self else { return }
+                if self.inTerminal == title { self.inTerminal = nil }
+                if self.step == .ai { self.refreshEngines(candidate.id) }
+            }
+            inTerminal = title
+        } catch let failure {
+            error = "Commande impossible à préparer : \(failure.localizedDescription)"
+        }
     }
 
     // MARK: Connexion
@@ -659,6 +785,7 @@ final class SetupModel: ObservableObject {
         ]
         if let path = selectedEngine?.path { data["command"] = path }
         if let model { data["model"] = model }
+        if let reasoning { data["reasoning"] = reasoning }
         if let until { data["until"] = until }
         return data
     }
@@ -699,8 +826,12 @@ final class SetupModel: ObservableObject {
 
     var engineSummary: String {
         guard let selected = selectedEngine, engine != "none" else { return "Aucune (rangement par section Moodle)" }
-        let label = selected.models.first { $0.id == model }?.label
-        return selected.label + (label.map { " · \($0)" } ?? "") + (classify ? "" : ", rangement par section")
+        let row = aiModels.of(selected).first(where: { $0.id == model })
+        let level = reasoning == nil ? nil : row?.levels.first(where: { $0.id == reasoning })
+        var text = selected.label
+        if let row { text += " · \(row.label)" }
+        if let level { text += " · raisonnement \(level.label.lowercased())" }
+        return classify ? text : text + ", rangement par section"
     }
 
     var intervalLabel: String { Self.intervals.first { $0.minutes == interval }?.label ?? "\(interval) min" }
@@ -761,6 +892,8 @@ final class SetupWindow: NSObject, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
     }
+
+    func windowDidBecomeKey(_ notification: Notification) { model?.glance() }
 
     func windowWillClose(_ notification: Notification) {
         window = nil
@@ -1018,13 +1151,14 @@ struct ChoiceCard<Accessory: View>: View {
     let title: String
     let detail: String?
     var enabled = true
+    var symbol: String?  // à la place du bouton radio
     let action: () -> Void
     @ViewBuilder var accessory: () -> Accessory
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                Image(systemName: symbol ?? (selected ? "largecircle.fill.circle" : "circle"))
                     .foregroundStyle(selected ? Color.accentColor : Color.secondary)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.callout.weight(.medium)).foregroundStyle(enabled ? Color.primary : Color.secondary)
@@ -1048,8 +1182,8 @@ struct ChoiceCard<Accessory: View>: View {
 }
 
 extension ChoiceCard where Accessory == EmptyView {
-    init(selected: Bool, title: String, detail: String?, enabled: Bool = true, action: @escaping () -> Void) {
-        self.init(selected: selected, title: title, detail: detail, enabled: enabled, action: action) { EmptyView() }
+    init(selected: Bool, title: String, detail: String?, enabled: Bool = true, symbol: String? = nil, action: @escaping () -> Void) {
+        self.init(selected: selected, title: title, detail: detail, enabled: enabled, symbol: symbol, action: action) { EmptyView() }
     }
 }
 
@@ -1156,16 +1290,32 @@ struct WelcomeStep: View {
 
 struct SiteStep: View {
     @EnvironmentObject var model: SetupModel
+    private static let most = 5
 
     var body: some View {
+        let found = model.suggestions
+        let more = found.count - Self.most
         VStack(alignment: .leading, spacing: 18) {
             StepTitle(title: "Ton Moodle",
-                      subtitle: "Colle l'adresse de ton Moodle, ou celle de n'importe quelle page du site : l'accueil, "
-                        + "« Mes cours »…")
-            TextField("https://moodle.mon-universite.fr", text: $model.siteInput)
-                .textFieldStyle(.roundedBorder)
-                .font(.body)
-                .onSubmit { model.next() }
+                      subtitle: "Cherche ton établissement par son nom, sa ville ou son sigle. Tu peux aussi coller l'adresse de "
+                        + "ton Moodle.")
+            VStack(alignment: .leading, spacing: 8) {
+                TextField("Université de Rennes, Lyon 2, INSA…",
+                          text: Binding(get: { model.siteInput }, set: { model.typeSite($0) }))
+                    .textFieldStyle(.roundedBorder)
+                    .font(.body)
+                    .onSubmit { if let first = found.first { model.pickSite(first) } else { model.next() } }
+                ForEach(found.prefix(Self.most)) { school in
+                    ChoiceCard(selected: false, title: school.name, detail: "\(model.city(of: school)) · \(school.host)",
+                               symbol: "building.columns") { model.pickSite(school) }
+                }
+                if more > 0 {
+                    note("\(more) \(more > 1 ? "autres" : "autre") : précise le nom ou la ville.")
+                } else if found.isEmpty && !model.canContinue && model.busy == nil && model.siteInput.count >= 3 {
+                    note("Aucun établissement trouvé. Essaie avec la ville ou le sigle, ou ouvre ton Moodle dans le navigateur, "
+                         + "copie l'adresse de la page et colle-la ici.")
+                }
+            }
             if model.siteVerified, let site = model.site {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "checkmark.seal.fill").font(.title3).foregroundStyle(.green)
@@ -1181,12 +1331,15 @@ struct SiteStep: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 9).fill(Color.green.opacity(0.08)))
             }
-            Text("Le pont passe par l'API de l'appli mobile Moodle, comme l'application officielle. La plupart des "
-                 + "établissements l'ont activée.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if found.isEmpty {
+                note("Le pont passe par l'API de l'appli mobile Moodle, comme l'application officielle. La plupart des "
+                     + "établissements l'ont activée.")
+            }
         }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -1248,54 +1401,115 @@ struct AiStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            StepTitle(title: "Une IA pour ranger ?",
-                      subtitle: "Facultative. Elle range les fichiers ambigus en CM/TD/TP, résume les annonces longues et "
-                        + "habille les notes mystère. Elle passe par Claude Code, Codex ou Gemini, avec ton compte : aucune "
-                        + "clé d'API.")
-            VStack(spacing: 8) {
-                ForEach(model.engines) { engine in
-                    ChoiceCard(selected: model.engine == engine.id, title: engine.label, detail: engine.hint,
-                               enabled: engine.installed, action: { model.choose(engine) }) {
-                        if let chip = chip(engine) { Chip(text: chip.0, symbol: chip.1, tint: chip.2) }
-                    }
-                }
+            HStack(alignment: .top, spacing: 12) {
+                StepTitle(title: "Une IA pour ranger ?",
+                          subtitle: "Facultative. Elle range les fichiers ambigus en CM/TD/TP, résume les annonces longues et "
+                            + "habille les notes mystère. Elle passe par ton compte Claude, ChatGPT ou Google, ou par un modèle "
+                            + "installé sur ce Mac.")
+                Spacer(minLength: 0)
+                Button { model.refreshEngines() } label: { Label("Actualiser", systemImage: "arrow.clockwise") }
+                    .disabled(model.busy != nil)
+                    .help("Revérifier les IA installées et connectées")
             }
-            if let engine = model.selectedEngine, engine.id != "none" {
-                if !engine.models.isEmpty {
-                    Picker("Modèle", selection: $model.model) {
-                        ForEach(engine.models, id: \.self) { item in
-                            Text(item.hint.isEmpty ? item.label : "\(item.label) — \(item.hint)").tag(item.id)
-                        }
-                    }
-                    .fixedSize()
-                }
+            if let title = model.inTerminal {
+                Notice(symbol: "terminal", tint: .blue,
+                       text: "\(title) : suis les étapes dans la fenêtre qui vient de s'ouvrir. Cette page se mettra à jour "
+                        + "toute seule.")
+            }
+            ForEach(model.engines.filter { !$0.isAccount && !$0.isLocal }) { engine in EngineCard(engine: engine) }
+            group("Avec ton compte, sans clé d'API", model.engines.filter(\.isAccount))
+            group("Sur ce Mac, sans compte", model.engines.filter(\.isLocal))
+            if model.engine != "none" {
                 Picker("Rangement", selection: $model.classify) {
                     Text("Par l'IA, en CM/TD/TP numérotés").tag(true)
                     Text("Par section Moodle").tag(false)
                 }
                 .pickerStyle(.radioGroup)
-                if engine.loggedIn == false {
-                    Notice(symbol: "person.crop.circle.badge.exclamationmark", tint: .orange,
-                           text: "\(engine.label) n'est pas connecté à ton compte. Tu pourras le faire ensuite, dans l'onglet "
-                            + "IA du menu (« Se connecter… ») ; d'ici là, les fichiers ambigus attendent dans _a_classer.")
-                }
             }
-            if model.engines.contains(where: { $0.needsAccount && !$0.installed }) {
-                Button("Installer Claude Code, Codex ou Gemini…") { NSWorkspace.shared.open(URL(string: Bridge.aiDocs)!) }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("« Installer » lance dans le Terminal la commande officielle de l'outil, affichée avant d'être lancée, puis "
+                     + "propose ce qui manque : la connexion ou un premier modèle.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Quelle IA choisir ?") { NSWorkspace.shared.open(URL(string: Bridge.aiDocs)!) }
                     .buttonStyle(.link)
                     .font(.caption)
             }
         }
     }
 
-    private func chip(_ engine: AiEngine) -> (String, String, Color)? {
-        guard engine.needsAccount else { return nil }
-        if !engine.installed { return ("non installé", "xmark.circle", .gray) }
-        switch engine.loggedIn {
-        case true?: return ("connecté", "checkmark.circle.fill", .green)
-        case false?: return ("non connecté", "exclamationmark.circle", .orange)
-        default: return nil
+    @ViewBuilder
+    private func group(_ title: String, _ engines: [AiEngine]) -> some View {
+        if !engines.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                ForEach(engines) { engine in EngineCard(engine: engine) }
+            }
         }
+    }
+}
+
+/// Un outil ; celui qui est choisi montre dessous ses modèles et ses niveaux de raisonnement.
+struct EngineCard: View {
+    @EnvironmentObject var model: SetupModel
+    let engine: AiEngine
+
+    private var models: [AiModel] { model.aiModels.of(engine) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                ChoiceCard(selected: model.engine == engine.id, title: engine.label, detail: engine.hint,
+                           enabled: engine.installed, action: { model.choose(engine) }) {
+                    EngineChip(engine: engine, models: model.aiModels)
+                }
+                if let task = model.aiModels.missing(engine) {
+                    Button(task.button) { model.openTerminal(task, engine) }
+                        .help(task.help(engine))
+                }
+            }
+            if model.engine == engine.id && engine.id != "none" {
+                details
+                    .padding(.leading, 38)
+                    .padding(.bottom, 4)
+            }
+        }
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !models.isEmpty {
+                ModelFields(models: models, model: model.model, reasoning: model.reasoning,
+                            pickModel: { model.pickModel($0) }, pickLevel: { model.reasoning = $0 })
+            }
+            if models.first(where: { $0.id == model.model })?.levels.isEmpty == false {
+                note("Plus de raisonnement : plus fin, mais plus lent.")
+            }
+            if engine.loggedOut {
+                note("Connecte-toi maintenant, ou plus tard dans l'onglet IA du menu : d'ici là, les fichiers ambigus attendront "
+                     + "dans _a_classer.")
+            }
+            if engine.isLocal { localNotes }
+        }
+    }
+
+    @ViewBuilder
+    private var localNotes: some View {
+        if !models.isEmpty {
+            note("Rien ne quitte ce Mac. Le modèle est chargé le temps d'un passage, puis libéré.")
+            Button("Ajouter un modèle…") { model.openTerminal(.addModel, engine) }
+                .buttonStyle(.link)
+                .font(.caption)
+        } else if model.aiModels.known(engine) {
+            note("Il lui faut un modèle : un petit (3 à 9 milliards de paramètres) suffit pour ranger des fichiers.")
+        } else if let busy = model.busy {
+            note(busy)
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 }
 

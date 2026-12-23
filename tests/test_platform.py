@@ -212,12 +212,6 @@ class WizardTest(unittest.TestCase):
     PUBLIC = {"enablewebservices": 1, "enablemobilewebservice": 1, "typeoflogin": 1, "sitename": "Test",
               "wwwroot": SITE}
 
-    def test_normalize_site(self):
-        for raw in ("moodle.test", "https://moodle.test/", "https://moodle.test/my/",
-                    "https://moodle.test/course/view.php", "https://moodle.test/login/index.php"):
-            self.assertEqual(wizard.normalize_site(raw), SITE, raw)
-        self.assertEqual(wizard.normalize_site("https://x.test/moodle/my/courses.php"), "https://x.test/moodle")
-
     def test_courses_config_keeps_existing_and_dedupes_codes(self):
         courses = [{"id": 1, "shortname": "ABC", "fullname": "A"}, {"id": 2, "shortname": "abc", "fullname": "B"},
                    {"id": 3, "shortname": "X/Y", "fullname": "C"}, {"id": 4, "shortname": "Z", "fullname": "D"}]
@@ -330,6 +324,7 @@ class AppSetupTest(unittest.TestCase):
             self.assertEqual(list(Path(tmp).iterdir()), [])
         self.assertEqual(found["default_env"], str(Path(tmp) / "Moodle"))
         self.assertEqual(found["vaults"], [str(Path(tmp) / "Coffre")])
+        self.assertIn("https://foad.univ-rennes.fr", [entry["site"] for entry in found["sites"]["entries"]])
 
     def test_answers_mode_prints_only_the_final_json(self):
         def noisy(answers, actions=None):
@@ -345,7 +340,7 @@ class AppSetupTest(unittest.TestCase):
         import urllib.error
         with mock.patch.object(api, "public_config", return_value=self.PUBLIC) as public:
             code, out, _ = self._cli(["check-site", "--site", "moodle.test/my/", "--json"])
-        public.assert_called_once_with(SITE)
+        self.assertEqual(public.call_args.args[0], SITE)
         self.assertEqual((code, json.loads(out)["site"], json.loads(out)["login"]), (0, SITE, "password"))
         with mock.patch.object(api, "public_config", side_effect=urllib.error.URLError("introuvable")):
             code, out, _ = self._cli(["check-site", "--site", "moodle.test", "--json"])

@@ -46,12 +46,13 @@ Un appel par cours (par lots de 40 fichiers) avec :
 
 Il doit répondre uniquement par `{"placements": [{"id", "dest", "confidence", "reason"}]}`. La consigne lui demande de réutiliser un dossier existant quand le fichier appartient à une séance déjà rangée, et de baisser sa confiance au moindre doute sur le type ou le numéro. Elle lui rappelle aussi qu'il n'a accès à aucun fichier ni aucune commande. Une réponse vide ou illisible donne lieu à une seconde demande, plus ferme, puis les fichiers vont dans la boîte d'attente. C'est le cas, par exemple, d'Antigravity qui tente de lire un fichier : l'action est refusée, et le tour finit sans réponse.
 
-L'appel passe par la ligne de commande choisie (`scripts/mb/llm.py`), toujours lancée dans un dossier temporaire vide :
+L'appel passe par l'outil choisi (`scripts/mb/llm.py`). Une ligne de commande est toujours lancée dans un dossier temporaire vide :
 
 - `claude-cli` : `claude -p --model <modèle> --tools "" --setting-sources "" --strict-mcp-config --output-format json --no-session-persistence` ; aucun outil, skill, serveur MCP ni réglage de projet ;
 - `codex-cli` : `codex exec --sandbox read-only --ephemeral --skip-git-repo-check -o <fichier> [-m <modèle>] -` ; bac à sable en lecture seule, session éphémère ;
 - `gemini-cli` : `agy --input-format stream-json --output-format stream-json --sandbox --disable-slash-commands [--model <modèle>]`, la demande en un message JSON sur l'entrée standard ; bac à sable, l'appel reste dans l'historique d'Antigravity. Sans `agy` : `gemini --output-format json [--model <modèle>]`, la demande sur l'entrée standard ;
-- `command` : la commande configurée reçoit la demande sur son entrée standard et répond sur sa sortie standard (par exemple `ollama run {model}`).
+- `command` : la commande configurée reçoit la demande sur son entrée standard et répond sur sa sortie standard (par exemple `llm -m {model}`) ;
+- `ollama`, `lmstudio`, `strata` : le serveur de l'outil, sur 127.0.0.1 (`scripts/mb/local.py`), avec le raisonnement choisi et un contexte assez grand pour la demande. Le modèle ne reçoit que du texte et n'a aucun outil.
 
 Quand `zotero.enabled` est vrai, la consigne ajoute que les supports de cours (diaporamas ou polycopiés de CM, chapitres et résumés de cours, livres, articles) ne se rangent pas dans l'arborescence : le modèle répond alors `dest = "@zotero"`. Le fichier est mis de côté dans `zotero.staging/<code>/` en attendant un import confirmé par l'utilisateur (voir `fonctionnement.md`, « Supports de cours et Zotero »).
 

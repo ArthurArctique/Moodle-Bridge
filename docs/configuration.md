@@ -77,9 +77,9 @@ Le coffre contient `Accueil`, une note par matière (`Matières/`), une par devo
 
 Après avoir changé l'intervalle, réinstalle la tâche : `schedule install`. `schedule uninstall` arrête la synchronisation automatique ; `schedule kick` lance un passage tout de suite.
 
-## Les notes (édition `main`, macOS)
+## Les notes (édition `main`, macOS et Windows)
 
-Désactivé par défaut. Quand une note est publiée sur Moodle, l'application de barre des menus l'annonce en **mystère** : un emoji, une couleur et une énigme choisis par l'IA, sans la valeur. Tu la découvres d'un clic.
+Désactivé par défaut. Quand une note est publiée sur Moodle, l'application l'annonce en **mystère** : un emoji, une couleur et une énigme choisis par l'IA, sans la valeur. Tu la découvres d'un clic.
 
 1. Dans `config.json` : `"notes": {"enabled": true}`.
 2. Relevé automatique, toutes les 15 min par défaut (`notes.interval_minutes`) : `notes schedule install --config …`.

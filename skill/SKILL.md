@@ -23,26 +23,26 @@ Cherche aussi un clone du dépôt, reconnaissable à `scripts/moodle_bridge.py` 
 Pose ces questions, en une fois si possible :
 
 1. **Système** : macOS, Windows ou Linux ? Tu peux le constater toi-même.
-2. **IA** : veut-il qu'une IA range les fichiers ambigus (CM/TD/TP numérotés) et résume les annonces ? Elle passe par une ligne de commande déjà installée et connectée (Claude Code, Codex, Gemini, ou une commande comme Ollama), sans clé d'API. Sans IA, les fichiers sont rangés par section Moodle et le coffre Obsidian est le même : il ne dépend jamais d'un modèle. Le choix se change ensuite à tout moment (commande `ai`, `Choisir-IA`, onglet IA de l'application).
-3. **macOS seulement** : veut-il l'application de barre des menus (état, nouveaux documents, annonces, notes) ?
+2. **IA** : veut-il qu'une IA range les fichiers ambigus (CM/TD/TP numérotés) et résume les annonces ? Elle passe par un outil installé sur sa machine, sans clé d'API : avec son compte (Claude Code, Codex, Gemini), ou en local, sans rien envoyer (Ollama, LM Studio, Strata). Sans IA, les fichiers sont rangés par section Moodle et le coffre Obsidian est le même : il ne dépend jamais d'un modèle. Le choix se change ensuite à tout moment (commande `ai`, `Choisir-IA`, onglet IA de l'application).
+3. **macOS et Windows** : veut-il l'application (état, nouveaux documents, annonces, notes) ? Elle vit dans la barre des menus sur Mac, dans la zone de notification sur Windows.
 4. **Lecture** : a-t-il Obsidian, VS Code ou un autre lecteur Markdown ? Ce n'est pas obligatoire, mais le coffre (accueil, une note par matière, devoirs, échéances, annonces, notes) est pensé pour Obsidian. Sans lecteur, ce sont des fichiers Markdown bruts.
 
 Choisis l'édition (une branche du dépôt) d'après ses réponses :
 
 | Édition (branche) | Pour qui | Contenu |
 |---|---|---|
-| `main` | tout le monde, clé en main | pont, IA facultative, application macOS, notes, skill |
-| `cli-ia` | Windows, Linux, ou macOS sans application | pont, IA facultative, skill |
+| `main` | tout le monde, clé en main | pont, IA facultative, application macOS ou Windows, notes, skill |
+| `cli-ia` | Linux, ou macOS et Windows sans application | pont, IA facultative, skill |
 | `outil` | « juste la connexion » | pont seul : synchronisation, rangement par section, coffre Obsidian |
 
-Passer par ce skill, c'est utiliser un agent : recommande `cli-ia`, ou `main` sur macOS si l'utilisateur veut l'application. L'édition `outil` n'a pas de commande `skill` pour te relier à l'installation : ne la propose que s'il la demande.
+Passer par ce skill, c'est utiliser un agent : recommande `cli-ia`, ou `main` sur macOS et Windows si l'utilisateur veut l'application. L'édition `outil` n'a pas de commande `skill` pour te relier à l'installation : ne la propose que s'il la demande.
 
 ## 3. Prérequis
 
-- **Python 3.9 ou plus récent**, sans autre paquet : `python3 --version` sous macOS et Linux, `py --version` sous Windows. S'il manque, propose https://www.python.org/downloads/. Sous Windows, coche « Add python.exe to PATH ».
+- **Python 3.9 ou plus récent**, sans autre paquet : `python3 --version` sous macOS et Linux, `py --version` sous Windows. S'il manque, propose https://www.python.org/downloads/. Sous Windows, coche « Add python.exe to PATH » ; le Python du Microsoft Store ne convient pas à l'application.
 - **git**, ou à défaut le téléchargement ZIP de la branche depuis GitHub.
-- **Application macOS** (édition `main`) : les outils en ligne de commande d'Apple (`xcode-select --install`), pour compiler l'application sur place.
-- **IA** : la commande choisie doit déjà fonctionner dans un terminal (`claude -p "bonjour"`, `codex exec "bonjour"`…).
+- **Application macOS** (édition `main`) : les outils en ligne de commande d'Apple (`xcode-select --install`), pour compiler l'application sur place. **Application Windows** : rien de plus, le compilateur est livré avec le système.
+- **IA** : la commande choisie doit déjà fonctionner dans un terminal (`claude -p "bonjour"`, `codex exec "bonjour"`…). Une IA locale a besoin d'un modèle déjà téléchargé : demande lequel prendre, ne télécharge rien sans accord.
 
 ## 4. Récupérer le pont
 
@@ -61,7 +61,7 @@ Deux façons de faire. Recommande la première.
 **A. L'utilisateur lance l'assistant dans son terminal** : `python3 install.py` (Windows : `py install.py`) à la racine du dépôt. L'assistant pose les questions et fait la première connexion à Moodle. Il lance ensuite la première synchronisation, puis propose la tâche planifiée, l'application et le skill.
 
 **B. Tu pilotes l'assistant** :
-1. Pose les questions dans la conversation. La liste des réponses et leurs valeurs par défaut est dans `references/installation.md`.
+1. Pose les questions dans la conversation. La liste des réponses et leurs valeurs par défaut est dans `references/installation.md`. Pour le Moodle, demande le nom de l'établissement : `find-site <nom>` donne son adresse, `check-site --site <adresse>` vérifie que le pont peut s'y connecter.
 2. Écris les réponses dans un fichier JSON temporaire, puis lance `python3 -I scripts/moodle_bridge.py init --answers <fichier>`. La tâche planifiée et l'application sont des configurations persistantes : n'y réponds « oui » qu'avec l'accord explicite de l'utilisateur.
 3. Le premier passage s'arrête avec `"pending": ["token"]` : la connexion à Moodle revient à l'utilisateur. Donne-lui la commande `token` affichée, à lancer **dans son propre terminal**. Il y saisit son mot de passe, ou suit la connexion par le navigateur.
 4. Relance ensuite la même commande `init --answers` : elle reprend l'installation existante, ajoute les cours, synchronise et planifie.

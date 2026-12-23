@@ -26,14 +26,16 @@ DEFAULTS = {
         "max_size_mb": 200,
     },
     "classify": {
-        # none, claude-cli (Claude Code), codex-cli (Codex), gemini-cli (Antigravity CLI ou Gemini CLI) ou command
-        # (toute commande lisant l'entrée standard)
+        # none, claude-cli (Claude Code), codex-cli (Codex), gemini-cli (Antigravity CLI ou Gemini CLI), une IA de cet
+        # ordinateur (ollama, lmstudio, strata) ou command (toute commande lisant l'entrée standard)
         "engine": "none",
         # null : `claude`, `codex`, `agy` ou `gemini` trouvé dans le PATH ; un chemin absolu est plus sûr pour la
         # tâche planifiée
         "command": None,
-        # null : le petit modèle par défaut du moteur (voir llm.DEFAULT_MODELS)
+        # null : le petit modèle par défaut du moteur (voir llm.DEFAULT_MODELS) ; obligatoire pour une IA locale
         "model": None,
+        # IA locale : niveau de raisonnement (off, low, medium, high… selon le modèle) ; null : celui du modèle
+        "reasoning": None,
         "args": None,
         "min_confidence": 0.8,
         "timeout_s": 300,
@@ -75,7 +77,7 @@ DEFAULTS = {
     },
     # Résumé des annonces récentes (index et application de barre des menus) ; enabled null : actif si le
     # classement passe déjà par un modèle. engine, command et model vides : ceux du classement
-    "summaries": {"enabled": None, "engine": None, "command": None, "model": None, "timeout_s": 120},
+    "summaries": {"enabled": None, "engine": None, "command": None, "model": None, "reasoning": None, "timeout_s": 120},
     "schedule": {"interval_minutes": 120},
     "notify": True,
     # Notes : vérification déterministe et fréquente, indépendante de la synchronisation des documents
@@ -88,7 +90,7 @@ DEFAULTS = {
         "exclude_items": [],
         "include_items": [],  # prioritaire sur les exclusions
         # Emoji et couleur de la notification mystère, choisis par un modèle ; sans lui, 🎁 gris
-        "mystery": {"enabled": True, "engine": None, "command": None, "model": None, "timeout_s": 120},
+        "mystery": {"enabled": True, "engine": None, "command": None, "model": None, "reasoning": None, "timeout_s": 120},
         "workbook": {
             "path": None,  # classeur (.xlsx), relatif à env_root ; null : aucun report
             "sheet": "Notes",

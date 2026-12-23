@@ -190,12 +190,12 @@ def delete_token(service):
 
 def login_with_password(site, username, password, timeout=30):
     """Jeton du service de l'appli mobile à partir de l'identifiant et du mot de passe Moodle."""
-    from .api import USER_AGENT, ssl_context
+    from .api import USER_AGENT, urlopen
     body = urllib.parse.urlencode({"username": username, "password": password,
                                    "service": "moodle_mobile_app"}).encode()
     request = urllib.request.Request(f"{site.rstrip('/')}/login/token.php", data=body,
                                      headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=timeout, context=ssl_context()) as response:
+    with urlopen(request, timeout) as response:
         answer = json.load(response)
     token = answer.get("token") if isinstance(answer, dict) else None
     if token and TOKEN_RE.fullmatch(token):

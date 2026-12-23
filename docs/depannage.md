@@ -27,9 +27,10 @@ Journaux :
 |---|---|
 | « jeton refusé » (`invalidtoken`, `invalidtimedtoken`) | Le jeton a expiré ou a été révoqué. Relance `token` : voir [premiere-connexion.md](premiere-connexion.md). |
 | « identifiant ou mot de passe refusé » alors qu'ils sont justes | Ton établissement passe par une page de connexion unique : `token --method browser`. |
-| « l'API de l'appli mobile est désactivée » | Ton Moodle refuse l'appli mobile. Seul l'établissement peut l'activer. |
+| À l'installation, ton Moodle est refusé ou ne répond pas | Appli mobile non autorisée, protection anti-robots, Moodle réservé au réseau de l'établissement : voir [Et si mon Moodle refuse le pont ?](premiere-connexion.md#et-si-mon-moodle-refuse-le-pont-) |
+| Depuis la rentrée, plus rien de nouveau | Certains Moodle changent d'adresse chaque année. Ajoute celui de la nouvelle année (« Ajouter un Moodle… », ou `install.py`) dans un nouveau dossier : l'ancien garde ses fichiers. |
 | « Moodle inaccessible : HTTP 503 » ou maintenance | Moodle est indisponible. Le passage suivant réessaiera tout seul. |
-| `CERTIFICATE_VERIFY_FAILED` (macOS) | Le Python de python.org n'a pas encore ses certificats : lance *Applications → Python 3.x → Install Certificates.command*. |
+| `CERTIFICATE_VERIFY_FAILED`, « le certificat n'est pas reconnu » (macOS) | Le Python de python.org n'a pas encore ses certificats : lance *Applications → Python 3.x → Install Certificates.command*. |
 | Des fichiers dans `_a_classer/` | Normal : le pont préfère ne pas deviner. Déplace-les dans le bon dossier, la synchronisation suivante les retrouve par leur empreinte. |
 | Un nouveau cours « non configuré » | `courses --add-all`, ou relance `install.py`. |
 | « claude indisponible », « Not logged in » | La commande d'IA n'est pas connectée : `claude auth login` ou `codex login`. En attendant, les fichiers ambigus vont dans `_a_classer/`. |
@@ -37,6 +38,9 @@ Journaux :
 | Les vidéos ne sont pas téléchargées | Volontaire : elles sont listées avec leur lien Moodle (`exclude.list_only_mimetypes`). |
 | Obsidian : « Unable to find a vault » | Le dossier n'a jamais été ouvert comme coffre : dans Obsidian, *Ouvrir un dossier comme coffre*, puis choisis le dossier des cours (ou celui qui contient `vault.dir`). |
 | Une note du coffre a disparu | Le pont supprime ses propres notes devenues sans objet (devoir retiré de Moodle, matière qui n'est plus suivie). Les tiennes, sans la propriété `genere_par: moodle-bridge`, ne sont jamais touchées. |
+| Une IA que je viens d'installer reste « non installée » | Clique sur **Actualiser** (↻). Si rien ne change, ferme la fenêtre d'installation de l'outil, puis essaie sa commande dans un nouveau terminal. |
+| IA locale : « pas de réponse en 900 s » | Le modèle est trop gros pour ton ordinateur, ou réfléchit trop longtemps : prends-en un plus petit, ou le raisonnement *Aucun* ou *Léger*. |
+| « le moteur de LM Studio s'arrête tout seul avec ce modèle » | Essaie ce modèle dans LM Studio. S'il échoue aussi, choisis un autre moteur dans ses réglages (*Runtime*), ou un autre modèle. |
 | L'IA ne répond plus, ou je veux un autre modèle | Voir [Changer de modèle](ia.md#changer-de-modèle) : l'onglet IA de l'application, `Choisir-IA`, ou `ai test` pour un essai. |
 
 ## La synchronisation automatique ne tourne pas
@@ -54,6 +58,8 @@ Si le journal de la tâche contient `Operation not permitted`, macOS refuse à P
 Ouvre le *Planificateur de tâches*, puis le dossier **MoodleBridge**. La colonne « Résultat de la dernière exécution » doit valoir `0x0`.
 - La tâche tourne avec `pythonw.exe`, sans fenêtre, sous ton compte, à l'ouverture de session puis à intervalle régulier.
 - Si Python a été réinstallé ailleurs, relance `schedule install`.
+- Le Python du Microsoft Store ne convient pas : Windows isole les fichiers qu'il écrit. Installe celui de https://www.python.org/downloads/.
+- L'icône n'apparaît pas : elle est derrière la petite flèche **^**, voir [Où est l'icône ?](application-windows.md#où-est-licône-).
 
 ### Linux
 

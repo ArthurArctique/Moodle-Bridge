@@ -14,6 +14,18 @@ Le jeton n'est écrit dans aucun autre fichier : ni dans les réglages, ni dans 
 
 Pour un usage avancé (serveur, conteneur), la variable d'environnement `MOODLE_BRIDGE_TOKEN`, si elle est définie, est utilisée à la place du coffre.
 
+## Trouver ton Moodle
+
+L'application et l'assistant cherchent ton établissement par son nom, sa ville ou son sigle, parmi plus de 200 universités et écoles de France, de Belgique, de Suisse et du Québec. Dans un terminal :
+
+```bash
+python3 scripts/moodle_bridge.py find-site université de Rennes
+```
+
+Il n'est pas dans la liste, ou sa plateforme a changé ? Ouvre ton Moodle dans le navigateur, copie l'adresse de n'importe quelle page et colle-la à la place du nom : le pont retrouve le site. Tu peux aussi compléter la liste, [`scripts/mb/etablissements.txt`](../scripts/mb/etablissements.txt) : une ligne par Moodle.
+
+La liste ne fait que proposer une adresse. L'installation vérifie ensuite que ce Moodle répond et qu'il accepte l'appli mobile.
+
 ## Quelle méthode pour moi ?
 
 L'assistant le détecte tout seul, d'après le type de connexion que ton Moodle annonce à l'appli mobile. Pour le savoir toi-même :
@@ -36,12 +48,14 @@ python3 scripts/moodle_bridge.py token --config ~/Moodle/.moodle-bridge/config.j
 
 Sous Windows, remplace `python3` par `py`. La commande se lance **dans ton terminal** : elle te pose des questions, et personne d'autre, agent IA compris, ne doit faire cette étape à ta place.
 
-## Depuis l'application macOS
+<a id="depuis-lapplication-macos"></a>
 
-Avec l'[application téléchargée](application-macos.md#télécharger-lapplication-le-plus-simple), la connexion se fait dans sa fenêtre d'installation, sans terminal. La méthode est choisie d'après ton Moodle, et le sélecteur *Navigateur / Identifiant / Clé* permet d'en changer.
+## Depuis l'application (macOS, Windows)
+
+Avec l'application téléchargée ([macOS](application-macos.md#télécharger-lapplication-le-plus-simple), [Windows](application-windows.md#télécharger-lapplication-le-plus-simple)), la connexion se fait dans sa fenêtre d'installation, sans terminal. La méthode est choisie d'après ton Moodle, et le sélecteur *Navigateur / Identifiant / Clé* permet d'en changer.
 
 - **Navigateur** : clique sur « Se connecter dans le navigateur », connecte-toi comme d'habitude, puis accepte quand le navigateur demande d'ouvrir Moodle Bridge. Le jeton revient tout seul. L'application déclare l'adresse `moodlemobile://`, celle à laquelle Moodle répond à l'appli mobile, et le pont vérifie la signature de la réponse : seule la connexion lancée depuis cette fenêtre est acceptée.
-- Si rien ne revient, par exemple parce que l'appli Moodle officielle est installée sur ce Mac et ouvre la réponse à sa place, déplie « Ça ne revient pas ? ». Tu y retrouves la méthode des outils de développement décrite plus bas. Colle ensuite l'adresse `moodlemobile://token=…` dans le champ masqué, ou clique sur « Coller » : l'application lit le presse-papiers, puis le vide.
+- Si rien ne revient, par exemple parce que l'appli Moodle officielle est installée sur cet ordinateur et ouvre la réponse à sa place, déplie « Ça ne revient pas ? ». Tu y retrouves la méthode des outils de développement décrite plus bas. Colle ensuite l'adresse `moodlemobile://token=…` dans le champ masqué, ou clique sur « Coller » : l'application lit le presse-papiers, puis le vide.
 - **Identifiant** : ton identifiant et ton mot de passe Moodle. Le mot de passe est transmis au pont par l'entrée standard, jamais par la ligne de commande. Il sert une fois à obtenir le jeton et n'est gardé nulle part.
 - **Clé** : la clé « Moodle mobile web service » de ta page *Préférences → Clés de sécurité*.
 
@@ -92,11 +106,13 @@ Beaucoup d'établissements n'affichent pas cette ligne. Utilise alors une des de
 
 Le jeton est vérifié auprès de Moodle : `✓ Connecté … en tant que …`. Sa durée de validité dépend de ton établissement, de quelques semaines à plusieurs années. Quand il expire :
 - le tableau de bord affiche « jeton refusé » ;
-- l'application macOS affiche un triangle ;
+- l'application affiche un triangle (macOS) ou une pastille rouge (Windows) ;
 - une notification te prévient.
 
 Il suffit alors de relancer `token`.
 
-## Et si mon Moodle refuse l'appli mobile ?
+## Et si mon Moodle refuse le pont ?
 
-`check-site` affiche « Le pont ne peut pas fonctionner : l'API de l'appli mobile est désactivée ». Seul ton établissement peut l'activer : si l'appli Moodle officielle ne fonctionne pas non plus sur ton téléphone, c'est la même cause.
+- **L'appli mobile n'y est pas autorisée** (« n'autorise pas l'appli mobile », « l'API de l'appli mobile est désactivée ») : seul ton établissement peut l'activer. Si l'appli Moodle officielle ne fonctionne pas non plus sur ton téléphone, c'est la même cause.
+- **Il n'accepte que les navigateurs** (« protection anti-robots ») : le pont ne contourne pas cette protection. Demande au service informatique si l'API de l'appli mobile peut en être dispensée.
+- **Il ne répond pas** : certains établissements n'ouvrent leur Moodle que sur leur réseau. Connecte-toi à leur VPN et réessaie ; il le faudra aussi pour chaque synchronisation.

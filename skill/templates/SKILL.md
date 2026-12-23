@@ -32,7 +32,7 @@ Pour répondre à « qu'ai-je à rendre ? », « quoi de neuf ? », « que dit l
 
 ## Commandes
 
-`{{CLI}}` désigne le script ; toutes les commandes sauf `init` et `check-site` prennent `--config {{CONFIG}}`.
+`{{CLI}}` désigne le script ; toutes les commandes sauf `init`, `find-site` et `check-site` prennent `--config {{CONFIG}}`.
 
 ```
 {{CLI}} status   --config {{CONFIG}} [--json] [--check-token]
@@ -77,8 +77,8 @@ Pour répondre à « qu'ai-je à rendre ? », « quoi de neuf ? », « que dit l
 | Changer le dossier du coffre ou des textes | `vault.dir`, `texts.dir` dans les réglages, puis `index` ; l'ancien dossier n'est pas supprimé |
 <!-- if ai -->
 | Quelle IA, quel modèle ? | `ai status` (`--json` pour le détail : moteurs installés, connectés, modèles proposés) |
-| Changer d'IA ou de modèle | `ai set --engine claude-cli\|codex-cli\|command\|none [--model M] [--command C]`, après accord ; l'utilisateur peut aussi le faire seul : `ai` dans son terminal{{AI_UI}} |
-| Connecter Claude Code ou Codex | `ai login` **dans le terminal de l'utilisateur** : la connexion passe par son navigateur |
+| Changer d'IA, de modèle ou de raisonnement | `ai set --engine claude-cli\|codex-cli\|gemini-cli\|ollama\|lmstudio\|strata\|command\|none [--model M] [--reasoning N] [--command C]`, après accord ; `ai models --engine E` donne les modèles et leurs niveaux ; l'utilisateur peut aussi le faire seul : `ai` dans son terminal{{AI_UI}} |
+| Installer une IA, s'y connecter, lui ajouter un modèle local | `ai install`, `ai login` ou `ai add-model`, avec `--engine E`, **dans le terminal de l'utilisateur** |
 | Ranger autrement (règles de dossier) | `classify.rules` (texte donné au modèle) et `classify.new_dir_patterns` (dossiers qu'il peut créer) |
 <!-- endif -->
 | Exclure les vidéos, limiter la taille | `exclude.list_only_mimetypes`, `exclude.max_size_mb` |
@@ -114,9 +114,16 @@ Le relevé des notes est une tâche à part (`notes.enabled`). Une note nouvelle
 <!-- endif -->
 <!-- if menubar -->
 
-## Application de barre des menus
+## Application
 
-`~/Applications/Moodle Bridge.app` affiche l'état du pont, les nouveaux documents, les annonces, les notes et, dans l'onglet IA, le moteur et le modèle utilisés (changement en un clic, connexion par un terminal). Elle ne contacte jamais Moodle : elle lit l'état écrit dans le cache. Son bouton « Synchroniser » équivaut à `schedule kick`. Si l'icône n'apparaît pas alors que l'app tourne, c'est qu'elle est masquée par un gestionnaire de barre des menus (Ice, Bartender…) ou par manque de place.
+<!-- if mac -->
+Elle est dans la barre des menus (`~/Applications/Moodle Bridge.app`, ou `/Applications` si elle a été téléchargée). Si l'icône n'apparaît pas alors que l'app tourne, c'est qu'elle est masquée par un gestionnaire de barre des menus (Ice, Bartender…) ou par manque de place.
+<!-- endif -->
+<!-- if windows -->
+Elle est dans la zone de notification (`%LOCALAPPDATA%\Programs\Moodle Bridge\MoodleBridge.exe`), derrière la petite flèche ^ tant que l'utilisateur n'a pas fait glisser l'icône sur la barre des tâches.
+<!-- endif -->
+
+Elle affiche l'état du pont, les nouveaux documents, les annonces, les notes et, dans l'onglet IA, le moteur et le modèle utilisés (changement en un clic, connexion par un terminal). Elle ne contacte jamais Moodle : elle lit l'état écrit dans le cache. Son bouton « Synchroniser » équivaut à `schedule kick`.
 <!-- endif -->
 
 ## Règles

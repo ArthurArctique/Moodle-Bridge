@@ -1,17 +1,18 @@
-"""État résumé du pont pour l'application de barre des menus, réécrit à chaque appel comme l'index.
+"""État résumé du pont pour l'application (barre des menus sous macOS, zone de notification sous Windows), réécrit
+à chaque appel comme l'index.
 
-Il est rangé dans le cache du pont (~/Library/Caches/moodle-bridge/<slug>/status.json), hors de l'espace de
-travail : l'application le lit sans demander l'accès à un dossier OneDrive ou iCloud, et trouve d'elle-même
-tous les environnements installés sur le Mac.
+Il est rangé dans le cache du pont (~/Library/Caches/moodle-bridge/<slug>/status.json sous macOS,
+%LOCALAPPDATA%\\moodle-bridge\\Cache\\<slug>\\status.json sous Windows), hors de l'espace de travail :
+l'application le lit sans demander l'accès à un dossier OneDrive ou iCloud, et trouve d'elle-même tous les
+environnements installés sur la machine.
 """
 
 import json
 import os
-import sys
 import time
 from pathlib import Path
 
-from . import essentials, schedule, summaries, util, vault
+from . import essentials, schedule, summaries, system, util, vault
 
 try:
     from . import ai
@@ -102,7 +103,7 @@ def _essentials(cfg, state, now):
 
 
 def _argv(cfg, command):
-    return [str(Path(sys.executable).resolve()), "-I", str(schedule.entry_script()), command, "--config", str(cfg.path)]
+    return [str(system.console_python()), "-I", str(schedule.entry_script()), command, "--config", str(cfg.path)]
 
 
 def build(cfg, state, now=None, running=False, scheduled=False, previous=None):
@@ -125,6 +126,7 @@ def build(cfg, state, now=None, running=False, scheduled=False, previous=None):
             str(cfg.index_path) if cfg.index_path else None),
         "log_path": str(cfg.log_path),
         "launchd_label": schedule.label(cfg), "schedule_installed": schedule.installed(cfg),
+        "task_name": schedule.task_name(cfg),  # la même tâche dans le Planificateur de tâches de Windows
         "interval_minutes": cfg.interval_minutes,
         # Pendant un passage : l'application vérifie que ce processus vit encore
         "running": running, "pid": os.getpid() if running else None, "started_at": now if running else None,

@@ -15,11 +15,10 @@ import getpass
 import json
 import re
 import sys
-import urllib.error
 from pathlib import Path
 from urllib.parse import urlparse
 
-from . import FEATURES, __version__, api, config, credentials, system, util, vault
+from . import FEATURES, __version__, api, config, credentials, sites, system, util, vault
 
 try:
     from . import llm
@@ -39,8 +38,7 @@ DEFAULT_PATTERNS = [r"(CM|TD|TP)/\1\d{2}", "Ressources", "Projet", "Examens"]
 DEFAULT_VAULT = "Tableau de bord"
 NO_VAULT = ("aucun", "none", "non", "-")
 LOGIN_HINTS = {1: "password", 2: "browser", 3: "browser"}
-# Fin d'adresse copiée depuis le navigateur, à retirer pour retrouver la racine du site
-PAGE_SUFFIX = re.compile(r"/(login/index\.php|my/?|my/courses\.php|course/view\.php|index\.php|admin/.*)$")
+SITES_SHOWN = 8
 
 
 class Abort(Exception):
@@ -48,6 +46,9 @@ class Abort(Exception):
 
 
 # ---------------------------------------------------------------- réponses
+
+INTERRUPTED = "installation interrompue : rien n'a été écrit après la dernière étape terminée"
+
 
 class Prompter:
     """Questions posées dans le terminal ; en mode non interactif, renvoie les réponses données ou les défauts."""
@@ -68,7 +69,7 @@ class Prompter:
         try:
             value = self.ask(f"{prompt}{suffix} : ").strip()
         except (KeyboardInterrupt, EOFError):
-            raise Abort("installation interrompue : rien n'a été écrit après la dernière étape terminée")
+            raise Abort(INTERRUPTED)
         return value or default
 
     def yes(self, key, prompt, default=True):
@@ -105,18 +106,6 @@ def say(prompter, text=""):
 
 
 # ---------------------------------------------------------------- étapes réutilisables
-
-def normalize_site(raw):
-    """Racine du site à partir de ce que l'utilisateur colle (adresse d'une page, sans https…)."""
-    raw = (raw or "").strip()
-    if not raw:
-        return None
-    if "://" not in raw:
-        raw = "https://" + raw
-    parsed = urlparse(raw)
-    path = PAGE_SUFFIX.sub("", parsed.path.rstrip("/"))
-    return f"{parsed.scheme}://{parsed.netloc}{path}".rstrip("/")
-
 
 def default_env():
     return Path.home() / "Moodle"
@@ -162,7 +151,7 @@ def base_config(site, keychain_service, engine, index_path, texts_dir, interval,
     }
     if "ai" in FEATURES:
         data["classify"] = {"engine": engine.get("engine", "none"), "command": engine.get("command"),
-                            "model": engine.get("model"), "rules": DEFAULT_RULES,
+                            "model": engine.get("model"), "reasoning": engine.get("reasoning"), "rules": DEFAULT_RULES,
                             "new_dir_patterns": DEFAULT_PATTERNS}
     data["default_mode"] = mode
     return data
@@ -198,7 +187,7 @@ def probe():
     """Ce que la fenêtre d'installation doit savoir de la machine, sans rien écrire."""
     return {"version": __version__, "python": sys.version.split()[0], "system": system.name(),
             "default_env": str(default_env()), "obsidian": system.obsidian_installed(),
-            "vaults": [str(v) for v in system.obsidian_vaults()],
+            "vaults": [str(v) for v in system.obsidian_vaults()], "sites": sites.for_app(),
             "engines": ai.engines() if ai and "ai" in FEATURES else [],
             "installs": [str(path) for path in ai.known_configs()] if ai else []}
 
@@ -212,6 +201,93 @@ def write_config(path, data):
         ignore.write_text("*\n", encoding="utf-8")
 
 
+# ---------------------------------------------------------------- site
+
+def choose_site(p):
+    """(adresse, configuration publique) du Moodle : l'établissement cherché par son nom, ou l'adresse donnée."""
+    while True:
+        wanted = p.text("site", "Ton établissement (nom, ville ou sigle), ou l'adresse de ton Moodle")
+        if not p.interactive and not sites.is_address(wanted):
+            raise Abort(f"« {wanted} » n'est pas une adresse : la commande find-site donne celle d'un établissement"
+                        if wanted else "réponse « site » manquante")
+        address = wanted if sites.is_address(wanted) else pick_site(p, wanted) if wanted else None
+        if not address:
+            continue
+        try:
+            return sites.discover(address)
+        except (OSError, ValueError, api.MoodleError) as exc:
+            if not p.interactive:
+                raise Abort(sites.explain(address, exc))
+            print(f"  → {sites.explain(address, exc)}\n")
+
+
+def pick_site(p, name):
+    """Adresse du Moodle choisi parmi les établissements trouvés ; None s'il faut chercher autrement."""
+    found = sites.search(name)
+    if not found:
+        print(f"  → Aucun établissement trouvé pour « {name} ». Ouvre ton Moodle dans le navigateur et colle ici "
+              "l'adresse de la page.\n")
+        return None
+    options = [(entry, f"{entry['name']}, {sites.city(entry, name)} ({entry['site'].split('://')[1]})") for entry in found[:SITES_SHOWN]]
+    more = f" ({len(found)} trouvés, voici les premiers)" if len(found) > SITES_SHOWN else ""
+    entry = p.choice(None, f"Lequel ?{more}", options + [(None, "Aucun de ceux-là")], found[0])
+    return entry and entry["site"]
+
+
+# ---------------------------------------------------------------- IA
+
+def choose_engine(p, previous=None):
+    """Outil, commande, modèle et raisonnement : une IA présente sur la machine, une autre commande, ou aucune."""
+    found = llm.detect()
+    accounts = [(name, f"{label} ({found[name]})") for name, label in (
+        ("claude-cli", "Claude Code"), ("codex-cli", "Codex"), ("gemini-cli", "Gemini")) if name in found]
+    here = [(name, f"{label}, sur cet ordinateur, sans compte ({found[name]})") for name, label in (
+        ("ollama", "Ollama"), ("lmstudio", "LM Studio"), ("strata", "Strata")) if name in found and ai]
+    options = accounts + here + [
+        ("none", "Aucune IA : rangement par section Moodle, rien n'est envoyé à un modèle"),
+        ("command", "Autre commande (llm…)")]
+    default = (previous or {}).get("classify", {}).get("engine") or (accounts[0][0] if accounts else "none")
+    say(p, "L'IA range les fichiers ambigus (CM/TD/TP…) et résume les annonces. Elle passe par une ligne de commande que "
+           "tu utilises déjà (ton abonnement, aucune clé d'API) ou par une IA installée sur cet ordinateur.")
+    choice = p.choice("engine", "Quelle IA utiliser ?", options, default)
+    if choice == "none":
+        return {"engine": "none"}
+    if choice == "command":
+        raw = p.text("command", "Commande qui lit la demande sur l'entrée standard (ex. llm -m mon-modele)", None)
+        command = raw.split() if isinstance(raw, str) else raw
+        return {"engine": choice, "command": command} if command else {"engine": "none"}
+    if choice in llm.LOCAL:
+        return local_engine(p, choice, found.get(choice))
+    return {"engine": choice, "command": p.text("command", "Chemin de la commande", found.get(choice)) or found.get(choice),
+            "model": p.text("model", "Modèle (Entrée : petit modèle par défaut)", None)}
+
+
+def local_engine(p, engine, path):
+    """IA locale : le modèle se choisit parmi ceux qui sont installés (le premier, sans réponse)."""
+    given = p.answers or {}
+    command = given.get("command") or path
+    if given.get("model"):
+        return {"engine": engine, "command": command, "model": given["model"], "reasoning": given.get("reasoning")}
+    try:
+        if p.interactive:
+            model, level = ai.pick_model(p.ask, {"id": engine, "label": ai.LABELS[engine], "kind": "local", "path": command,
+                                                 "models": []})
+        else:
+            first = next(iter(ai.list_models(engine, command)), {})
+            model, level = first.get("id"), given.get("reasoning") or ai.local.advised(first)
+    except ai.AiError as exc:
+        raise Abort(str(exc))
+    except (KeyboardInterrupt, EOFError):
+        raise Abort(INTERRUPTED)
+    if model:
+        return {"engine": engine, "command": command, "model": model, "reasoning": level}
+    if not p.interactive:
+        raise Abort(f"{ai.LABELS[engine]} n'a aucun modèle : en ajouter un (ai add-model --engine {engine}), ou choisir "
+                    "une autre IA")
+    say(p, "  ℹ Aucun modèle : on continue sans IA. Tu pourras la choisir plus tard avec la commande `ai`.")
+    return {"engine": "none"}
+
+
 # ---------------------------------------------------------------- assistant
 
 def run(answers=None, actions=None, ask=input, ask_secret=getpass.getpass):
@@ -222,19 +298,7 @@ def run(answers=None, actions=None, ask=input, ask_secret=getpass.getpass):
     say(p, "Je vais te poser quelques questions ; Entrée garde la valeur proposée entre crochets.\n")
 
     # 1. Site
-    site, public = None, None
-    while not public:
-        site = normalize_site(p.text("site", "Adresse de ton Moodle (ex. https://moodle.mon-universite.fr)"))
-        if not site:
-            if not p.interactive:
-                raise Abort("réponse « site » manquante")
-            continue
-        try:
-            public = api.public_config(site)
-        except (urllib.error.URLError, OSError, ValueError, api.MoodleError) as exc:
-            if not p.interactive:
-                raise Abort(f"{site} ne répond pas comme un Moodle : {exc}")
-            print(f"  → {site} ne répond pas comme un Moodle ({exc}). Vérifie l'adresse.\n")
+    site, public = choose_site(p)
     if not (public.get("enablewebservices") and public.get("enablemobilewebservice")):
         raise Abort(f"{public.get('sitename') or site} n'autorise pas l'appli mobile : le pont ne peut pas s'y "
                     "connecter (à demander au service informatique de l'établissement).")
@@ -285,30 +349,7 @@ def run(answers=None, actions=None, ask=input, ask_secret=getpass.getpass):
                "confortablement, installe Obsidian (https://obsidian.md) ou ouvre le dossier dans VS Code.\n")
 
     # 4. Modèle de langage
-    engine = {"engine": "none"}
-    if "ai" in FEATURES and llm:
-        found = llm.detect()
-        options = [("none", "Aucune IA : rangement par section Moodle, rien n'est envoyé à un modèle")]
-        if "claude-cli" in found:
-            options.insert(0, ("claude-cli", f"Claude Code ({found['claude-cli']})"))
-        if "codex-cli" in found:
-            options.insert(len(options) - 1, ("codex-cli", f"Codex ({found['codex-cli']})"))
-        if "gemini-cli" in found:
-            options.insert(len(options) - 1, ("gemini-cli", f"Gemini ({found['gemini-cli']})"))
-        options.append(("command", "Autre commande (Ollama, llm…)"))
-        default = (previous or {}).get("classify", {}).get("engine") or options[0][0]
-        say(p, "L'IA range les fichiers ambigus (CM/TD/TP…) et résume les annonces. Elle passe par la ligne de "
-               "commande que tu utilises déjà (ton abonnement, aucune clé d'API).")
-        choice = p.choice("engine", "Quelle IA utiliser ?", options, default)
-        engine = {"engine": choice}
-        if choice in ("claude-cli", "codex-cli", "gemini-cli"):
-            engine["command"] = p.text("command", "Chemin de la commande", found.get(choice)) or found.get(choice)
-            engine["model"] = p.text("model", "Modèle (Entrée : petit modèle par défaut)", None)
-        elif choice == "command":
-            raw = p.text("command", "Commande qui lit la demande sur l'entrée standard (ex. ollama run llama3.2)", None)
-            engine["command"] = raw.split() if isinstance(raw, str) else raw
-            if not engine["command"]:
-                engine = {"engine": "none"}
+    engine = choose_engine(p, previous) if "ai" in FEATURES and llm else {"engine": "none"}
     mode = "classify" if engine["engine"] != "none" else "mirror"
     if engine["engine"] != "none":
         mode = p.choice("mode", "Comment ranger les fichiers ?", [
@@ -403,8 +444,9 @@ def finish(cfg, p, pending=(), actions=None):
                          "réveil de l'ordinateur ?", True):
         actions["schedule"](cfg)
         done["steps"].append("schedule")
-    if "menubar" in FEATURES and system.IS_MAC and "menubar" in actions and p.yes(
-            "menubar", "Installer l'application de barre des menus (état, nouveaux documents, annonces) ?", True):
+    place = "de la zone de notification" if system.IS_WINDOWS else "de barre des menus"
+    if "menubar" in FEATURES and system.HAS_APP and "menubar" in actions and p.yes(
+            "menubar", f"Installer l'application {place} (état, nouveaux documents, annonces) ?", True):
         actions["menubar"](cfg)
         done["steps"].append("menubar")
     if "skill" in FEATURES and "skill" in actions:

@@ -110,18 +110,24 @@ Une route dont le dossier sort de celui du cours (une matière hébergée dans l
 | `claude-cli` | `claude -p` (Claude Code, abonnement Claude) | `haiku` (alias : `haiku`, `sonnet`, `opus` ; `haiku` et `sonnet` sont demandés en 5.5 par leur nom complet) |
 | `codex-cli` | `codex exec` (Codex, compte ChatGPT ou clé OpenAI) | celui de Codex ; `ai status --json` liste les modèles du compte |
 | `gemini-cli` | `agy` (Antigravity CLI, compte Google), sinon `gemini` (Gemini CLI) | celui de la commande ; `ai status --json` liste les modèles du compte, le plus léger des Flash d'abord |
-| `command` | toute commande lisant l'entrée standard, par exemple `["ollama", "run", "{model}"]` | `model` |
+| `ollama`, `lmstudio`, `strata` | serveur local d'Ollama, de LM Studio (`lms`) ou de Strata, sur 127.0.0.1 | aucun : `model` est obligatoire ; `ai models --engine E --json` liste les modèles et leurs niveaux de raisonnement |
+| `command` | toute commande lisant l'entrée standard, par exemple `["llm", "-m", "{model}"]` | `model` |
+
+`classify.reasoning` règle le raisonnement d'une IA locale (`off`, `low`, `medium`, `high`… selon le modèle ; vide : celui du modèle). Le pont démarre l'outil et charge le modèle le temps d'un passage, puis arrête ce qu'il a démarré. Il ne télécharge jamais de modèle, et refuse les modèles « cloud » d'Ollama.
 
 `classify.command` donne le chemin de la commande. Mieux vaut un chemin absolu : la tâche planifiée n'a pas le `PATH` du terminal. Si la commande échoue, parce qu'elle est déconnectée ou à court de quota, les fichiers ambigus vont dans la boîte d'attente : rien n'est perdu. Le journal indique le modèle réellement utilisé.
 
 **Changer d'IA ou de modèle** : la commande `ai` le fait sans éditer le JSON.
-- `ai status [--json]` : moteur et modèle actuels, moteurs installés et connectés, modèles proposés ;
-- `ai set --engine claude-cli|codex-cli|gemini-cli|command|none [--model M] [--command C]` : écrit `classify.engine`, `classify.model` et le chemin absolu de la commande. Les réglages propres aux résumés (`summaries`) et aux mystères (`notes.mystery`) sont remis à vide pour suivre ce choix ;
+- `ai status [--json]` : moteur, modèle et raisonnement actuels, moteurs installés et connectés, modèles proposés ;
+- `ai models --engine E [--json]` : modèles d'un outil et leurs niveaux de raisonnement ; démarre une IA locale arrêtée le temps de les lire ;
+- `ai set --engine claude-cli|codex-cli|gemini-cli|ollama|lmstudio|strata|command|none [--model M] [--reasoning N] [--command C]` : écrit `classify.engine`, `classify.model`, `classify.reasoning` et le chemin absolu de la commande. Les réglages propres aux résumés (`summaries`) et aux mystères (`notes.mystery`) sont remis à vide pour suivre ce choix ;
+- `ai install --engine E` : installe l'outil par sa commande officielle, puis propose la connexion ou un premier modèle ; **dans le terminal de l'utilisateur**, avec son accord ;
+- `ai add-model --engine E` : choix et téléchargement d'un modèle local, **dans le terminal de l'utilisateur** ;
 - `ai login` : connexion de Claude Code, de Codex ou de Gemini (première ouverture d'`agy` ou de `gemini`), **dans le terminal de l'utilisateur** (elle passe par le navigateur) ;
 - `ai test` : un court essai réel, avec le modèle effectivement utilisé ;
-- `ai` seul : menu interactif pour l'utilisateur, aussi accessible par un double-clic sur `Choisir-IA.command` (macOS) ou `Choisir-IA.bat` (Windows), et par l'onglet IA de l'application macOS.
+- `ai` seul : menu interactif pour l'utilisateur, aussi accessible par un double-clic sur `Choisir-IA.command` (macOS) ou `Choisir-IA.bat` (Windows), et par l'onglet IA de l'application.
 
-Ce qui est envoyé au modèle :
+Ce qui est envoyé au modèle (avec une IA locale, rien ne quitte l'ordinateur) :
 - les noms des fichiers et des sections ;
 - l'arborescence du cours ;
 - des exemples de fichiers déjà rangés ;
@@ -152,19 +158,19 @@ Le relevé des notes est une **tâche à part**, plus fréquente que la synchron
 - **Report dans un classeur Excel** (facultatif) : une note découverte est écrite dans `notes.workbook.path`, feuille `notes.workbook.sheet`, case « Note k » de la ligne de l'élément, selon `notes.workbook.map`. L'écriture refuse un classeur ouvert dans Excel, n'écrase jamais une formule, vérifie que rien d'autre ne change et fait une sauvegarde horodatée. `notes setup` installe une seule fois openpyxl dans un environnement Python dédié.
 - `notes items` liste les éléments suivis, sans valeur, pour remplir `notes.workbook.map` : `{"<courseid>/<itemid>": {"element": "ABC", "note": 1}}`.
 
-## Application de barre des menus (macOS, édition `main`)
+## Application (macOS et Windows, édition `main`)
 
-L'application `~/Applications/Moodle Bridge.app` ne contacte jamais Moodle : elle lit l'état que le pont écrit dans le cache. Elle affiche :
+L'application est dans la barre des menus sur Mac (`~/Applications/Moodle Bridge.app`), dans la zone de notification sur Windows (`%LOCALAPPDATA%\Programs\Moodle Bridge\MoodleBridge.exe`). Elle ne contacte jamais Moodle : elle lit l'état que le pont écrit dans le cache. Elle affiche :
 - l'état du pont : à jour, en cours, en retard ou en échec ;
 - l'onglet Essentiel, le même résumé que « L'essentiel » de l'accueil (`scripts/mb/essentials.py`) ;
 - les derniers documents et leur dossier ;
 - les échéances ;
 - les annonces, dont le résumé s'affiche au clic ;
 - les notes mystère ;
-- l'onglet IA : moteur et modèle utilisés, changement en un clic, connexion par un terminal, essai ;
+- l'onglet IA : moteur, modèle et raisonnement utilisés, changement en un clic, installation et connexion par un terminal, essai ;
 - un bouton « Synchroniser », équivalent de `schedule kick`, et un bouton « Coffre » qui ouvre l'accueil dans Obsidian.
 
-Si l'icône n'apparaît pas alors que l'application tourne (`pgrep -x MoodleBridge`), c'est qu'elle est masquée par un gestionnaire de barre des menus ou par manque de place. Après une mise à jour du dépôt : `menubar install`.
+Si l'icône n'apparaît pas alors que l'application tourne : sur Mac (`pgrep -x MoodleBridge`), elle est masquée par un gestionnaire de barre des menus ou par manque de place ; sur Windows (`tasklist`), elle est derrière la petite flèche ^. Après une mise à jour du dépôt : `menubar install`.
 
 ## Jeton
 
@@ -218,6 +224,8 @@ Toute clé absente prend la valeur par défaut de `scripts/mb/config.py`.
 - `status` : dernier succès, retard, dernier échec, compteurs, état de la tâche planifiée. `status --check-token` vérifie aussi le jeton.
 - **« jeton refusé »** : relancer `token`, par l'utilisateur.
 - **« claude indisponible » / « Not logged in »** : la commande d'IA doit être connectée une fois par l'utilisateur, avec `claude auth login` ou `codex login`. En attendant, la boîte d'attente prend le relais.
+- **IA locale trop lente** (« pas de réponse en 900 s ») : un modèle plus petit, ou un raisonnement `off` ou `low`.
+- **« le moteur de LM Studio s'arrête tout seul »** : essayer le modèle dans LM Studio, changer de moteur dans ses réglages (Runtime), ou prendre un autre modèle.
 - **Modèle Codex refusé** (« not supported ») : choisir un modèle proposé par `ai status --json`, puis `ai set`.
 - **« Unable to find a vault »** dans Obsidian : le dossier qui contient `.obsidian` n'a pas encore été ouvert comme coffre (« Ouvrir un dossier comme coffre »).
 - **macOS, `Operation not permitted`** dans le journal de la tâche : macOS refuse à Python l'accès au dossier, souvent dans iCloud, OneDrive ou Documents. L'utilisateur l'autorise dans *Réglages Système → Confidentialité et sécurité*, ou choisit un autre dossier.

@@ -12,7 +12,7 @@ Il tient à jour un **coffre Obsidian** bien rangé : une page d'accueil, une no
 
 - **Lecture seule** : rien n'est jamais déposé, posté ni marqué comme lu sur Moodle.
 - **Rien n'est écrasé** : tes annotations dans un PDF restent intactes. Une nouvelle version arrive à côté de l'ancienne.
-- **Python seul**, sans paquet à installer. macOS, et en théorie Windows et Linux ([non testés](#prérequis)).
+- **Python seul**, sans paquet à installer. macOS et Windows, et en théorie Linux ([non testé](#prérequis)).
 
 <p align="center">
   <picture>
@@ -22,7 +22,7 @@ Il tient à jour un **coffre Obsidian** bien rangé : une page d'accueil, une no
 </p>
 
 <p align="center">
-  <em>L'application de barre des menus (macOS), avec des données fictives</em>
+  <em>L'application de barre des menus (macOS), avec des données fictives. Sous Windows, la même se loge dans la <a href="docs/application-windows.md">zone de notification</a>.</em>
 </p>
 
 ## Le plus rapide : confie l'installation à ton agent IA
@@ -49,11 +49,23 @@ Pas de terminal, pas de `git` : l'application s'installe comme n'importe quelle 
 
 1. Ouvre le zip et glisse **Moodle Bridge** dans le dossier **Applications**.
 2. Ouvre-la. La première fois, macOS refuse : l'application n'est pas signée par un compte développeur Apple (payant). Va dans **Réglages Système › Confidentialité et sécurité**, puis clique sur **Ouvrir quand même** en bas de la page.
-3. Suis la fenêtre : ton Moodle, le dossier des cours, une IA si tu veux, la connexion, les cours à suivre. C'est tout.
+3. Suis la fenêtre : ton établissement, à chercher par son nom, puis le dossier des cours, une IA si tu veux, la connexion et les cours à suivre. C'est tout.
 
 La connexion par la page de ton établissement (CAS, ENT…) se fait dans le navigateur, et le jeton revient tout seul dans l'application : pas besoin des outils de développement. Il faut Python 3.9 ou plus récent ; s'il manque, la fenêtre propose d'installer les outils d'Apple, qui le fournissent.
 
 Pour mettre à jour, remplace l'application par la nouvelle version : tes réglages et tes cours sont conservés. Détails : [docs/application-macos.md](docs/application-macos.md).
+
+## Sur Windows : télécharge l'application
+
+La même application, dans la zone de notification : une petite toque en bas à droite de l'écran, derrière la flèche **^**.
+
+**[Télécharger Moodle Bridge pour Windows](../../releases/latest/download/Moodle-Bridge-Windows.exe)** (Windows 10 ou 11)
+
+1. Installe Python depuis https://www.python.org/downloads/ si tu ne l'as pas (pas celui du Microsoft Store).
+2. Ouvre le fichier téléchargé. Windows affiche « Windows a protégé votre ordinateur », parce que l'application n'est pas signée : clique sur **Informations complémentaires**, puis sur **Exécuter quand même**.
+3. Suis la fenêtre, comme sur Mac.
+
+Pour garder l'icône toujours visible, fais-la glisser de la flèche **^** vers la barre des tâches. Pour mettre à jour, ouvre le nouveau fichier téléchargé. Détails : [docs/application-windows.md](docs/application-windows.md).
 
 ## Éditions
 
@@ -61,15 +73,17 @@ Le dépôt a plusieurs branches. Choisis la tienne :
 
 | Branche | Pour qui | Contenu |
 |---|---|---|
-| **`main`** | tout le monde, clé en main | tout : synchronisation, IA facultative, application de barre des menus (macOS), notes, skill pour agents IA |
-| [`cli-ia`](../../tree/cli-ia) | Windows, Linux, ou macOS sans application | synchronisation, IA facultative par ligne de commande, skill pour agents IA |
+| **`main`** | tout le monde, clé en main | tout : synchronisation, IA facultative, application (barre des menus de macOS, zone de notification de Windows), notes, skill pour agents IA |
+| [`cli-ia`](../../tree/cli-ia) | Linux, ou macOS et Windows sans application | synchronisation, IA facultative par ligne de commande, skill pour agents IA |
 | [`outil`](../../tree/outil) | « juste la connexion » | synchronisation, rangement par section Moodle, coffre Obsidian ; aucune IA, aucune interface |
 | [`skill`](../../tree/skill) | utilisateurs d'agents IA | le skill seul : ton agent (Claude Code, Codex…) te guide dans l'installation |
 
 ## Prérequis
 
 > [!WARNING]
-> **Windows et Linux : rien n'a été testé.** Je n'utilise Moodle Bridge que sur macOS. Tout ce qui concerne Windows et Linux (installation, coffre du système, tâche planifiée, notifications) a été écrit par une IA et n'a jamais été lancé sur ces systèmes : c'est théorique. Ça marchera peut-être, ou pas. Si tu essaies, raconte-moi dans une *issue*.
+> **Windows : testé sur un seul PC** (Windows 11), avec un faux Moodle : installation, coffre du système, tâche planifiée et application.
+>
+> **Linux : rien n'a été testé.** Tout ce qui concerne Linux (installation, coffre du système, tâche planifiée, notifications) a été écrit par une IA et n'a jamais été lancé : c'est théorique. Ça marchera peut-être, ou pas. Si tu essaies, raconte-moi dans une *issue*.
 
 - **Python 3.9 ou plus récent** :
   - macOS : `python3 --version` dans le Terminal. S'il manque, macOS propose de l'installer, sinon passe par https://www.python.org/downloads/.
@@ -90,7 +104,7 @@ Sous Windows, lance `py install.py` à la place de `python3 install.py`.
 
 L'assistant pose quelques questions. Chacune a une valeur par défaut : Entrée la garde.
 
-1. **L'adresse de ton Moodle** : copie celle de la barre d'adresse, n'importe quelle page de Moodle convient.
+1. **Ton établissement** : tape son nom, sa ville ou son sigle (« université de Rennes », « Lyon 2 »…), puis choisis-le dans la liste. S'il n'y est pas, colle l'adresse de n'importe quelle page de ton Moodle.
 2. **Où ranger tes cours** : `~/Moodle` par défaut, ou un dossier de ton coffre Obsidian s'il en trouve un.
 3. **Le coffre Obsidian** : le sous-dossier `Tableau de bord` de ton dossier de cours (« aucun » pour s'en passer).
 4. **Une IA** pour ranger les fichiers ambigus et résumer les annonces : facultatif, voir [IA](#ia-facultative).
@@ -186,7 +200,7 @@ flowchart LR
         P --> D[📁 Dossier des cours<br/>un dossier par cours]
         P --> V[📒 Tableau de bord<br/>coffre Obsidian : accueil,<br/>matières, devoirs, notes]
         P --> S[(état .moodle-bridge)]
-        S --> A[Application barre des menus<br/>macOS]
+        S --> A[Application<br/>macOS, Windows]
     end
 
     D & V --> R[Obsidian, VS Code<br/>ou autre lecteur Markdown]
@@ -197,7 +211,7 @@ flowchart LR
 2. **Moodle Bridge** demande à Moodle ce qui a changé, avec le jeton rangé dans le coffre du système. Il télécharge les nouveaux documents et les range dans ton dossier.
 3. **Le rangement** se fait par section Moodle, ou par séance (CM/TD/TP) avec l'aide d'une IA. Un fichier incertain va dans `_a_classer/` plutôt que dans un mauvais dossier.
 4. **Le coffre Obsidian** est régénéré à chaque passage, sans IA. Ne modifie pas ses notes : les tiennes vont dans tes propres fichiers.
-5. **Tu lis** le tout dans Obsidian ou VS Code. **Tes agents IA** y accèdent grâce au skill. **L'application de barre des menus** (macOS) affiche l'état et les nouveautés sans jamais contacter Moodle elle-même.
+5. **Tu lis** le tout dans Obsidian ou VS Code. **Tes agents IA** y accèdent grâce au skill. **L'application** (barre des menus de macOS, zone de notification de Windows) affiche l'état et les nouveautés sans jamais contacter Moodle elle-même.
 
 Le fonctionnement interne (modules, état, règles de rangement) est décrit dans [`docs/architecture.md` de la branche `outil`](../../blob/outil/docs/architecture.md), et pour les agents dans [skill/references/](skill/references/).
 
@@ -222,19 +236,18 @@ python3 scripts/moodle_bridge.py texts   --config ~/Moodle/.moodle-bridge/config
 
 Sans IA, chaque cours est rangé par section Moodle, ce qui suffit souvent. Avec une IA, les fichiers sont rangés par séance (`CM/CM01`, `TD/TD03`, `TP/TP02`…), même quand Moodle les présente autrement. Les annonces longues sont aussi résumées en quelques lignes.
 
-Moodle Bridge n'a **aucune clé d'API à configurer**. Il passe par une ligne de commande que tu utilises déjà :
-- **Claude Code** (`claude`) : ton abonnement Claude, petit modèle Haiku par défaut ;
-- **Codex** (`codex`) : ton compte ChatGPT ;
-- **Gemini** (`agy`, Antigravity CLI, ou `gemini`) : ton compte Google ;
-- **toute autre commande** qui lit une demande et répond, par exemple `ollama run llama3.2` pour une IA 100 % locale.
+Moodle Bridge n'a **aucune clé d'API à configurer**. Il passe par un outil installé sur ta machine :
+- **avec ton compte** : **Claude Code** (abonnement Claude), **Codex** (compte ChatGPT) ou **Gemini** (compte Google) ;
+- **sur ton ordinateur**, sans rien envoyer : **Ollama**, **LM Studio** ou **Strata**, avec le modèle et le raisonnement de ton choix ;
+- **toute autre commande** qui lit une demande et répond.
 
-**Ce qui est envoyé** : les noms des fichiers et des sections, l'arborescence du cours et le texte des annonces. Le contenu des documents n'est jamais envoyé. Un passage sans nouveauté ne consomme rien. Détails : [docs/ia.md](docs/ia.md).
+**Ce qui est envoyé**, sauf avec une IA locale : les noms des fichiers et des sections, l'arborescence du cours et le texte des annonces. Le contenu des documents n'est jamais envoyé. Un passage sans nouveauté ne consomme rien. Détails : [docs/ia.md](docs/ia.md).
 
 ### Changer d'IA ou de modèle
 
 Trois façons, au choix :
-- **Application macOS** : onglet **IA** du menu Moodle Bridge. Clique sur une IA, puis choisis le modèle dans la liste. Une IA installée mais pas connectée affiche **Se connecter…**, qui ouvre la connexion dans un terminal.
-- **Double-clic** sur `Choisir-IA.command` (macOS) ou `Choisir-IA.bat` (Windows), à la racine du dépôt. Le lanceur montre les IA installées et connectées, propose de se connecter, liste les modèles, puis fait un essai.
+- **Application** (macOS, Windows) : onglet **IA** du panneau. Clique sur une IA, puis choisis son modèle et, pour une IA locale, son raisonnement. Il manque quelque chose ? **Installer**, **Se connecter…** ou **Ajouter un modèle…** le fait dans un terminal, puis l'onglet se met à jour.
+- **Double-clic** sur `Choisir-IA.command` (macOS) ou `Choisir-IA.bat` (Windows), à la racine du dépôt. Le lanceur montre l'état de chaque IA, propose de l'installer ou de s'y connecter, liste les modèles, puis fait un essai.
 - **Terminal** : `python3 scripts/moodle_bridge.py ai` pose les mêmes questions ; `ai status`, `ai set --engine claude-cli --model sonnet` et `ai test` font chaque étape séparément.
 
 Le modèle choisi sert à tout : rangement, résumés des annonces et énigmes des notes.
@@ -254,28 +267,28 @@ python3 scripts/moodle_bridge.py skill install --config ~/Moodle/.moodle-bridge/
 
 Pour un autre agent, utilise `--dest <dossier de skills de l'agent>`. Tu n'as pas encore installé Moodle Bridge ? La branche [`skill`](../../tree/skill) contient un skill d'amorçage : ton agent te pose les bonnes questions et fait l'installation avec toi.
 
-## Application de barre des menus (macOS)
+## Application (macOS et Windows)
 
-L'application affiche dans la barre des menus :
+L'application affiche, dans la barre des menus de macOS ou la zone de notification de Windows :
 - une icône d'état : à jour, en cours, en retard ou en échec ;
 - le nombre de nouveaux documents ;
 - un onglet **Essentiel** : changements annoncés (report, annulation, salle…), échéances de la semaine, examens, problèmes du pont ;
 - un panneau avec les derniers documents, les échéances et les annonces (résumé au clic) ;
 - les nouvelles notes publiées sur Moodle, en « mystère » jusqu'à ce que tu cliques pour les découvrir (facultatif, `notes.enabled`) ;
-- un onglet **IA** pour changer d'IA ou de modèle, et s'y connecter ;
+- un onglet **IA** pour installer une IA, s'y connecter, et choisir son modèle et son raisonnement ;
 - un bouton « Synchroniser », et un bouton « Coffre » qui ouvre l'accueil dans Obsidian.
 
 Deux façons de l'avoir :
-- **la télécharger**, déjà compilée, avec sa fenêtre d'installation : voir [Sur Mac : télécharge l'application](#sur-mac--télécharge-lapplication) ;
-- **la compiler** pendant `install.py`, ce qui demande les outils de développement d'Apple (`xcode-select --install`).
+- **la télécharger**, déjà compilée, avec sa fenêtre d'installation : voir [Sur Mac](#sur-mac--télécharge-lapplication) ou [Sur Windows](#sur-windows--télécharge-lapplication) ;
+- **la compiler** pendant `install.py`. Sur Mac, il faut les outils de développement d'Apple (`xcode-select --install`) ; sur Windows, rien de plus.
 
-Si le jeton expire, « Renouveler le jeton… » ouvre une fenêtre de connexion. Voir [docs/application-macos.md](docs/application-macos.md).
+Si le jeton expire, « Renouveler le jeton… » ouvre une fenêtre de connexion. Voir [docs/application-macos.md](docs/application-macos.md) et [docs/application-windows.md](docs/application-windows.md).
 
 ## Sécurité et vie privée
 
 - Le jeton reste dans le coffre-fort de ton système. Il n'est jamais écrit dans un fichier, ni dans les journaux, ni dans le coffre Obsidian. Tous les liens sont nettoyés du jeton.
 - Le mot de passe, si tu choisis cette méthode, sert une seule fois et n'est jamais stocké.
-- Moodle Bridge ne parle qu'à ton Moodle. Il ne contacte une IA que si tu l'as choisi, et uniquement par la ligne de commande que tu as désignée.
+- Moodle Bridge ne parle qu'à ton Moodle. Il ne contacte une IA que si tu l'as choisi, et uniquement par l'outil que tu as désigné ; avec une IA locale, rien ne sort de ton ordinateur.
 - Le dossier `.moodle-bridge/` (réglages, état, journaux) contient ton adresse Moodle et la liste de tes cours. Il est exclu de git par défaut : ne le publie pas.
 
 ## Désinstaller
@@ -285,7 +298,7 @@ python3 scripts/moodle_bridge.py uninstall --config ~/Moodle/.moodle-bridge/conf
 ```
 
 Cette commande retire la synchronisation automatique et le jeton. Tes fichiers restent en place. Ensuite, si tu veux tout effacer :
-- l'application macOS : `menubar uninstall` ;
+- l'application : `menubar uninstall` ;
 - le skill : supprime son dossier dans `~/.claude/skills` ou `~/.codex/skills` ;
 - le reste : supprime le dossier du dépôt, puis `.moodle-bridge/` dans ton dossier de cours.
 
@@ -293,7 +306,7 @@ Cette commande retire la synchronisation automatique et le jeton. Tes fichiers r
 
 Voir [docs/depannage.md](docs/depannage.md). Le premier réflexe est `status`, qui donne le dernier succès, le dernier échec et l'état de la tâche planifiée.
 
-> **Windows et Linux** : jamais testés, voir l'avertissement des [Prérequis](#prérequis). Si quelque chose casse, signale-le dans une *issue*.
+> **Windows** est peu testé et **Linux** ne l'est pas : voir l'avertissement des [Prérequis](#prérequis). Si quelque chose casse, signale-le dans une *issue*.
 
 ## Licence
 

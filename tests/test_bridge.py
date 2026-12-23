@@ -282,7 +282,7 @@ class SyncTests(unittest.TestCase):
         self.assertNotIn("10/105/index.html", state["items"])
         self.assertEqual(report["unconfigured"], {99: "NEW"})
 
-        text = (tmp / "Vault/Moodle.md").read_text()
+        text = (tmp / "Vault/Moodle.md").read_text("utf-8")
         for expected in ("## À venir", "Rendu projet doit être rendu", "## À classer", "mystere.pdf",
                          "🎬", "Salle changée", "### TST — TST - Cours de test", "## Cours non configurés"):
             self.assertIn(expected, text)
@@ -530,11 +530,11 @@ class TextTests(unittest.TestCase):
         index.write(cfg, state)
         course_md = cfg.texts_dir / "TST.md"
         self.assertEqual(texts.write_files(cfg, state), [course_md])
-        body = course_md.read_text()
+        body = course_md.read_text("utf-8")
         for expected in ("genere_par: moodle-bridge", "## Modalités de contrôle", "⚖️", "Rendre un PDF.",
                          "## Annonces", "Salle B12.", "Lire le [sujet](https://moodle.test/pluginfile.php/5/a.pdf)"):
             self.assertIn(expected, body)
-        text = vault.read_text()
+        text = vault.read_text("utf-8")
         self.assertIn("[[#Modalités de contrôle]]", text)
         mcc = text.split("\n## Modalités de contrôle\n")[1].split("\n## Cours")[0]
         self.assertIn("### TST — Modalités de contrôle", mcc)
@@ -543,7 +543,7 @@ class TextTests(unittest.TestCase):
         self.assertIn("[Moodle](https://moodle.test/course/view.php?id=10#section-0) · relevé", mcc.split("› Consigne")[1])
         self.assertNotIn("Lire le", mcc)
         for path in (course_md, vault, cfg.state_path):
-            self.assertNotIn("SECRET", path.read_text())
+            self.assertNotIn("SECRET", path.read_text("utf-8"))
 
         # Passage sans changement : ni réécriture des textes ni appel au modèle
         prompts, mtime = len(classifier.prompts), course_md.stat().st_mtime_ns
@@ -567,7 +567,7 @@ class TextTests(unittest.TestCase):
         self.assertIn("announcement:42", stored)       # plus ancienne que la fenêtre : conservée
         self.assertNotIn("announcement:55", stored)    # hors fenêtre et jamais vue
         index.write(cfg, state)
-        changed = vault.read_text().split("## Textes modifiés sur Moodle")[1].split("\n## ")[0]
+        changed = vault.read_text("utf-8").split("## Textes modifiés sur Moodle")[1].split("\n## ")[0]
         self.assertIn("⚖️", changed)
         self.assertIn("Modalités de contrôle", changed)
         self.assertEqual(texts.write_files(cfg, state), [course_md])
@@ -590,7 +590,7 @@ class TextTests(unittest.TestCase):
         self.assertEqual(state["remote"]["texts"], {})
         self.assertIsNone(cfg.texts_dir)
         index.write(cfg, state)
-        self.assertNotIn("## Modalités de contrôle", (tmp / "Vault/Moodle.md").read_text())
+        self.assertNotIn("## Modalités de contrôle", (tmp / "Vault/Moodle.md").read_text("utf-8"))
 
 
 class VaultTests(unittest.TestCase):
@@ -611,7 +611,7 @@ class VaultTests(unittest.TestCase):
         self.assertEqual(names, {"Accueil.md", "Échéances.md", "Annonces.md", "Documents.md",
                                  "Modalités de contrôle.md", "Matières/TST.md", "Devoirs/TST — Rendu projet.md"})
         self.assertFalse((tmp / "Vault/Moodle.md").exists())  # l'ancien index est désactivé
-        home = (board / "Accueil.md").read_text()
+        home = (board / "Accueil.md").read_text("utf-8")
         self.assertIn("genere_par: moodle-bridge", home)
         self.assertIn("[[Tableau de bord/Matières/TST\\|TST]]", home)  # lien dans un tableau : barre échappée
         self.assertIn("[[Tableau de bord/Devoirs/TST — Rendu projet\\|Rendu projet doit être rendu]]", home)
@@ -623,16 +623,16 @@ class VaultTests(unittest.TestCase):
         self.assertIn("fichier(s) à classer", essential)  # « En attente » a rejoint « L'essentiel »
         self.assertNotIn("## En attente", home)
 
-        subject = (board / "Matières/TST.md").read_text()
+        subject = (board / "Matières/TST.md").read_text("utf-8")
         for expected in ('type: "moodle-matiere"', "## Modalités de contrôle",
                          "(CC1 + 2\\*CC2) / 3", "### TP 1", "Salle changée",
                          # fichier hors du coffre : lien file://
                          (tmp / "Cours/TST/_a_classer/sujet.pdf").resolve().as_uri()):
             self.assertIn(expected, subject)
-        assignment = (board / "Devoirs/TST — Rendu projet.md").read_text()
+        assignment = (board / "Devoirs/TST — Rendu projet.md").read_text("utf-8")
         self.assertIn("Rendre un PDF.", assignment)
         self.assertIn('matiere: "[[Tableau de bord/Matières/TST|TST]]"', assignment)
-        news = (board / "Annonces.md").read_text()
+        news = (board / "Annonces.md").read_text("utf-8")
         self.assertIn("Salle B12.", news)
         self.assertNotIn("Résumé (IA)", news)  # aucun résumé sans IA
 
@@ -646,7 +646,7 @@ class VaultTests(unittest.TestCase):
         state["classify_error"] = {"message": "agy n'a rien répondu", "at": "2026-11-04T08:00:00+01:00"}
         state["last_error"] = "Moodle injoignable"
         vault.write(cfg, state, now)
-        home = (tmp / "Vault/Tableau de bord/Accueil.md").read_text()
+        home = (tmp / "Vault/Tableau de bord/Accueil.md").read_text("utf-8")
         essential = home.split("## L'essentiel")[1].split("\n## ")[0]
         self.assertIn("> [!warning] Dernier passage en échec : Moodle injoignable", essential)
         self.assertIn("Classement automatique en panne depuis le", essential)
@@ -664,7 +664,7 @@ class VaultTests(unittest.TestCase):
         client.add_file(101, "sujet 1.pdf", b"SUJET", section="TP 1")
         sync.run(cfg, client, FakeClassifier("{}"), log=quiet)
         vault.write(cfg, sync.load_state(cfg.state_path))
-        subject = (tmp / "Vault/Tableau de bord/Matières/TST.md").read_text()
+        subject = (tmp / "Vault/Tableau de bord/Matières/TST.md").read_text("utf-8")
         self.assertIn("(../../Cours/TP%201/sujet%201.pdf)", subject)
 
     def test_route_outside_course_gets_its_own_subject(self):
@@ -679,16 +679,16 @@ class VaultTests(unittest.TestCase):
         vault.write(cfg, sync.load_state(cfg.state_path))
         subjects = sorted(p.name for p in (tmp / "Vault/Matières").glob("*.md"))
         self.assertEqual(subjects, ["TST.md", "XYZ.md"])
-        xyz = (tmp / "Vault/Matières/XYZ.md").read_text()
+        xyz = (tmp / "Vault/Matières/XYZ.md").read_text("utf-8")
         self.assertIn("xyz.pdf", xyz)
         self.assertNotIn("bio.pdf", xyz)
-        self.assertIn("bio.pdf", (tmp / "Vault/Matières/TST.md").read_text())
+        self.assertIn("bio.pdf", (tmp / "Vault/Matières/TST.md").read_text("utf-8"))
 
     def test_cleanup_keeps_personal_notes(self):
         tmp, cfg, client = self._sync()
         board = tmp / "Vault/Tableau de bord"
         mine = board / "Devoirs/Mes idées.md"
-        mine.write_text("# À moi\n")
+        mine.write_text("# À moi\n", "utf-8")
         stale = board / "Devoirs/TST — Ancien devoir.md"
         stale.write_text("---\ngenere_par: moodle-bridge\n---\n")
         state = sync.load_state(cfg.state_path)
@@ -717,13 +717,13 @@ class VaultTests(unittest.TestCase):
         notes.state_path(cfg).write_text(json.dumps(state))
         vault.write(cfg, sync.load_state(cfg.state_path))
         board = tmp / "Vault/Tableau de bord"
-        pages = "".join(p.read_text() for p in board.rglob("*.md"))
+        pages = "".join(p.read_text("utf-8") for p in board.rglob("*.md"))
         self.assertNotIn("17,25", pages)
         self.assertNotIn("17.25", pages)
-        page = (board / "Notes.md").read_text()
+        page = (board / "Notes.md").read_text("utf-8")
         for expected in ("🦉 à découvrir dans l'application", "Une chouette surprise", "13,5 / 20", "pas encore notée"):
             self.assertIn(expected, page)
-        self.assertIn("1 note(s) à découvrir", (board / "Accueil.md").read_text())
+        self.assertIn("1 note(s) à découvrir", (board / "Accueil.md").read_text("utf-8"))
 
         # Relevé des notes désactivé et vide : la page Notes disparaît
         notes.state_path(cfg).unlink()

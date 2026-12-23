@@ -1,5 +1,6 @@
-"""Modèles de langage appelés par leur ligne de commande, sans clé d'API : Claude Code, Codex, Gemini (Antigravity
-CLI ou Gemini CLI), ou toute commande qui lit la demande sur son entrée standard (Ollama, llm…).
+"""Modèles de langage, sans clé d'API : Claude Code, Codex, Gemini (Antigravity CLI ou Gemini CLI) par leur ligne
+de commande, une IA locale (Ollama, LM Studio, Strata : voir local.py), ou toute commande qui lit la demande sur son
+entrée standard.
 
 Le pont n'utilise un modèle que pour trois tâches courtes, toujours avec une consigne qui exige une réponse
 JSON : choisir le dossier d'un fichier ambigu, résumer une annonce, habiller une note « mystère ». Chaque
@@ -14,8 +15,11 @@ from pathlib import Path
 
 from . import system
 
-ENGINES = ("none", "claude-cli", "codex-cli", "gemini-cli", "command")
-# Modèle par défaut de chaque moteur : un petit modèle suffit (None : celui que la commande choisit)
+# IA locales : un serveur sur cet ordinateur, rien ne part sur Internet
+LOCAL = ("ollama", "lmstudio", "strata")
+ENGINES = ("none", "claude-cli", "codex-cli", "gemini-cli") + LOCAL + ("command",)
+# Modèle par défaut de chaque moteur : un petit modèle suffit (None : celui que la commande choisit ; une IA locale
+# n'en a pas, il faut choisir un des modèles installés)
 DEFAULT_MODELS = {"claude-cli": "haiku", "codex-cli": None, "gemini-cli": None, "command": None}
 # Claude Code fait suivre ses alias avec retard : en 2.1.278, « haiku » sert encore Haiku 4.5 et « sonnet »
 # Sonnet 5. Le pont demande donc ces modèles par leur nom complet ; « opus » reste un alias, Opus 5.5 n'étant
@@ -23,7 +27,8 @@ DEFAULT_MODELS = {"claude-cli": "haiku", "codex-cli": None, "gemini-cli": None, 
 CLAUDE_ALIASES = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5"}
 # Commandes de chaque moteur, la préférée d'abord. Gemini : Antigravity CLI (agy) a remplacé Gemini CLI pour les
 # comptes Google gratuits et Google One ; Gemini CLI reste celle des offres payantes et des clés d'API.
-COMMANDS = {"claude-cli": ("claude",), "codex-cli": ("codex",), "gemini-cli": ("agy", "gemini")}
+COMMANDS = {"claude-cli": ("claude",), "codex-cli": ("codex",), "gemini-cli": ("agy", "gemini"),
+            "ollama": ("ollama",), "lmstudio": ("lms",), "strata": ("strata",)}
 DEFAULT_COMMANDS = {engine: names[0] for engine, names in COMMANDS.items()}
 
 
@@ -35,8 +40,27 @@ class NoAnswer(EngineError):
     """Aucune réponse exploitable (vide ou illisible), sans panne du moteur : une seconde demande peut réussir."""
 
 
+def locate(engine, configured=None):
+    """Chemin de la commande d'un moteur : celle de la configuration, celle du PATH, ou un emplacement habituel."""
+    names = COMMANDS.get(engine, ())
+    for candidate in (configured,) + names:
+        found = system.find_command(candidate) if isinstance(candidate, str) else None
+        if found:
+            return found
+    for name in names:
+        for folder in system.command_dirs():
+            for suffix in ((".cmd", ".exe", "") if system.IS_WINDOWS else ("",)):
+                path = folder / f"{name}{suffix}"
+                if path.is_file():
+                    return str(path)
+    return None
+
+
 def _resolve(command):
     found = system.find_command(command)
+    if not found:  # commande hors du PATH, ou déplacée par une mise à jour
+        name = Path(str(command)).stem.lower()
+        found = next((locate(engine) for engine, names in COMMANDS.items() if name in names), None)
     if not found:
         raise EngineError(f"commande introuvable : {command}")
     return found
@@ -129,8 +153,7 @@ class GeminiCli:
     name = "gemini-cli"
 
     def __init__(self, settings, system_prompt):
-        installed = next(filter(None, map(system.find_command, COMMANDS[self.name])), None)
-        self.command = settings.get("command") or installed or DEFAULT_COMMANDS[self.name]
+        self.command = settings.get("command") or locate(self.name) or DEFAULT_COMMANDS[self.name]
         self.model = settings.get("model") or DEFAULT_MODELS[self.name]
         self.timeout = int(settings.get("timeout_s") or 300)
         self.extra = list(settings.get("args") or [])
@@ -189,7 +212,7 @@ class Command:
     """Commande quelconque : la demande arrive sur l'entrée standard, la réponse est lue sur la sortie standard.
 
     `command` est une liste d'arguments (ou une chaîne découpée comme dans un terminal) ; « {model} » y est
-    remplacé par le modèle choisi. Exemple : ["ollama", "run", "{model}"].
+    remplacé par le modèle choisi. Exemple : ["llm", "-m", "{model}"].
     """
 
     name = "command"
@@ -223,6 +246,7 @@ def settings_for(section, base):
         "command": section.get("command") or (base.get("command") if same else None),
         "model": section.get("model") or (base.get("model") if same else None),
         "args": section.get("args") or (base.get("args") if same else None),
+        "reasoning": section.get("reasoning") or (base.get("reasoning") if same else None),
         "timeout_s": section.get("timeout_s") or base.get("timeout_s"),
     }
 
@@ -232,16 +256,15 @@ def make_engine(settings, system_prompt):
     engine = (settings.get("engine") or "none").lower()
     if engine == "none":
         return None
+    if engine in LOCAL:
+        from . import local
+        return local.LocalEngine(engine, settings, system_prompt)
     if engine not in CLASSES:
         raise EngineError(f"moteur inconnu : {engine} (possibles : {', '.join(ENGINES)})")
     return CLASSES[engine](settings, system_prompt)
 
 
 def detect():
-    """Lignes de commande d'IA présentes sur la machine, pour l'assistant d'installation."""
-    found = {}
-    for engine, names in COMMANDS.items():
-        path = next(filter(None, map(system.find_command, names)), None)
-        if path:
-            found[engine] = path
-    return found
+    """Outils d'IA présents sur la machine, pour l'assistant d'installation."""
+    found = {engine: locate(engine) for engine in COMMANDS}
+    return {engine: path for engine, path in found.items() if path}

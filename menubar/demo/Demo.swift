@@ -191,22 +191,30 @@ struct DemoData {
 
     private var ai: [String: Any] {
         let haiku = ["id": "haiku", "label": "Haiku", "hint": "rapide et économique, recommandé"]
+        let levels: [[String: Any]] = [
+            ["id": NSNull(), "label": "Par défaut du modèle (moyen)"],
+            ["id": "low", "label": "Léger", "hint": "conseillé", "advised": true], ["id": "medium", "label": "Moyen"],
+        ]
         return [
             "current": ["engine": "claude-cli", "label": "Claude Code", "model": "haiku", "model_is_default": true],
             "engines": [
-                ["id": "claude-cli", "label": "Claude Code", "hint": "abonnement Claude", "path": "/usr/local/bin/claude",
+                ["id": "claude-cli", "label": "Claude Code", "hint": "abonnement Claude", "kind": "account", "path": "/usr/local/bin/claude",
                  "installed": true, "logged_in": true,
                  "models": [haiku, ["id": "sonnet", "label": "Sonnet", "hint": "plus fin, plus lent"],
                             ["id": "opus", "label": "Opus", "hint": "le plus capable, le plus coûteux"]]],
-                ["id": "codex-cli", "label": "Codex", "hint": "compte ChatGPT", "path": "/usr/local/bin/codex",
+                ["id": "codex-cli", "label": "Codex", "hint": "compte ChatGPT", "kind": "account", "path": "/usr/local/bin/codex",
                  "installed": true, "logged_in": false,
                  "models": [["id": NSNull(), "label": "Modèle par défaut de Codex", "hint": "celui de ton compte"]]],
-                ["id": "gemini-cli", "label": "Gemini", "hint": "compte Google, par Antigravity (agy) ou Gemini CLI",
-                 "path": "/usr/local/bin/agy", "installed": true, "logged_in": true,
-                 "models": [["id": "gemini-flash-low", "label": "Gemini Flash (Low)", "hint": "rapide et économique, recommandé"]]],
-                ["id": "command", "label": "Autre commande", "hint": "Ollama, llm… : la demande arrive sur l'entrée standard",
+                ["id": "gemini-cli", "label": "Gemini", "hint": "compte Google (Antigravity ou Gemini CLI)", "kind": "account",
+                 "installed": false, "models": [], "install_command": "curl -fsSL https://antigravity.google/cli/install.sh | bash"],
+                ["id": "ollama", "label": "Ollama", "hint": "modèles téléchargés dans Ollama", "kind": "local",
+                 "path": "/usr/local/bin/ollama", "installed": true, "models_complete": true,
+                 "models": [["id": "gpt-oss:20b", "label": "gpt-oss:20b", "hint": "20.9B · 13,8 Go", "reasoning": levels] as [String: Any]]],
+                ["id": "lmstudio", "label": "LM Studio", "hint": "modèles téléchargés dans LM Studio", "kind": "local",
+                 "path": "/usr/local/bin/lms", "installed": true, "models_complete": false, "models": []],
+                ["id": "command", "label": "Autre commande", "hint": "la demande arrive sur l'entrée standard", "kind": "command",
                  "installed": false, "models": []],
-                ["id": "none", "label": "Aucune IA", "hint": "rangement par section, pas de résumés ni d'énigmes",
+                ["id": "none", "label": "Aucune IA", "hint": "rangement par section, pas de résumés ni d'énigmes", "kind": "none",
                  "installed": true, "models": []],
             ] as [[String: Any]],
         ]

@@ -80,7 +80,7 @@ def make_env(mapped=True):
     workbook.write_bytes(b"")
     data = {"site": SITE, "courses": {"10": {"dest": "Cours/TST", "code": "TST"}},
             "notes": {"enabled": True, "workbook": {
-                "path": "notes.xlsx", "python": "/bin/sh",
+                "path": "notes.xlsx", "python": sys.executable,
                 "map": {"10/1": {"element": "TST", "note": 1}} if mapped else {}}}}
     path = tmp / ".moodle-bridge" / "config.json"
     path.write_text(json.dumps(data))

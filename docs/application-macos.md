@@ -1,5 +1,7 @@
 # Application de barre des menus (macOS, édition `main`)
 
+*Sur Windows : [application de la zone de notification](application-windows.md).*
+
 Une petite icône dans la barre des menus. Un clic ouvre un panneau. Une fenêtre n'apparaît que pour installer Moodle Bridge ou te reconnecter à Moodle.
 
 <p align="center">
@@ -29,14 +31,14 @@ Une petite icône dans la barre des menus. Un clic ouvre un panneau. Une fenêtr
 - **Échéances** : devoirs et événements à venir.
 - **Annonces** : un clic affiche le résumé (ou le texte d'une annonce courte), un autre ouvre l'annonce sur Moodle. Le compteur de l'onglet ne montre que les annonces pas encore affichées : il disparaît dès que tu as ouvert l'onglet.
 - **Notes** (si activées) : une nouvelle note arrive en **mystère**, avec un emoji, une couleur et une énigme. Sa valeur ne s'affiche qu'au clic sur « Découvrir ».
-- **IA** : l'IA utilisée et son modèle, à changer d'un clic. Voir [Changer de modèle](ia.md#changer-de-modèle).
+- **IA** : l'IA utilisée, son modèle et, pour une IA locale, son raisonnement. L'onglet sait aussi installer un outil, s'y connecter et l'essayer. Voir [Changer de modèle](ia.md#changer-de-modèle).
 - **Historique** des derniers passages et bouton **Synchroniser**, qui lance tout de suite la tâche planifiée.
 
 Quand les titres des onglets et leurs compteurs ne tiennent pas dans la largeur du panneau, Passages et IA passent en icônes, puis tous les onglets ; leur nom s'affiche au survol.
 - **Coffre** : ouvre la note d'accueil du coffre Obsidian. Si Obsidian ne connaît pas encore ce coffre, la note s'ouvre dans l'éditeur par défaut et le panneau indique quel dossier ouvrir comme coffre.
 
 Le panneau **ne contacte jamais Moodle** : il lit l'état que Moodle Bridge écrit dans `~/Library/Caches/moodle-bridge/` à chaque passage. Une seule application sert toutes les installations du Mac. Elle ne fait que lancer des commandes du pont :
-- l'onglet IA : `ai status`, `ai set`, `ai test`, qui interrogent Claude Code, Codex ou Gemini sur ta machine ;
+- l'onglet IA : `ai status`, `ai models`, `ai set` et `ai test`, qui interrogent les outils d'IA de ta machine ; `ai install`, `ai login` et `ai add-model`, dans le Terminal ;
 - la fenêtre d'installation : `check-site`, `init`, `token`. C'est le pont qui contacte Moodle et range le jeton dans le Trousseau. L'application lui transmet ta réponse de connexion par l'entrée standard, sans la garder ni l'afficher.
 
 ## Installation
@@ -71,10 +73,10 @@ python3 scripts/moodle_bridge.py menubar install --config ~/Moodle/.moodle-bridg
 Elle s'ouvre au premier lancement s'il n'existe encore aucune installation, et à tout moment par « Ajouter un Moodle… » dans le menu ⋯ du panneau. Elle enchaîne :
 
 1. **Bienvenue** : vérifie Python et l'emplacement de l'application. Lancée depuis le zip ou Téléchargements, macOS l'exécute depuis un emplacement temporaire : il faut d'abord la ranger dans Applications.
-2. **Ton Moodle** : colle l'adresse de n'importe quelle page du site, puis « Vérifier ».
+2. **Ton Moodle** : cherche ton établissement par son nom, sa ville ou son sigle, et choisis-le dans la liste. S'il n'y est pas, colle l'adresse de n'importe quelle page de ton Moodle, puis « Vérifier ». Voir [Trouver ton Moodle](premiere-connexion.md#trouver-ton-moodle).
 3. **Dossiers** : où ranger les cours (`~/Moodle`, ou un dossier de ton coffre Obsidian) et le sous-dossier des notes Obsidian. Documents, Bureau, iCloud et OneDrive sont signalés : macOS y bloque la synchronisation en arrière-plan sans autorisation.
-4. **IA** : aucune, Claude Code, Codex ou Gemini, avec le modèle et le mode de rangement.
-5. **Connexion** : par le navigateur, par identifiant et mot de passe, ou par clé de sécurité. Voir [Première connexion](premiere-connexion.md#depuis-lapplication-macos).
+4. **IA** : aucune, une IA reliée à ton compte (Claude Code, Codex, Gemini) ou une IA locale (Ollama, LM Studio, Strata), avec son modèle, son raisonnement et le mode de rangement. **Installer** lance la commande officielle d'un outil absent dans le Terminal. La page se met à jour ensuite toute seule ; **Actualiser** la revérifie à la demande. Voir [Quelle IA choisir ?](ia.md#quelle-ia-choisir-)
+5. **Connexion** : par le navigateur, par identifiant et mot de passe, ou par clé de sécurité. Voir [Première connexion](premiere-connexion.md#depuis-lapplication-macos-windows).
 6. **Cours** : tous cochés, décoche ceux à laisser de côté.
 7. **Options** : fréquence, première synchronisation, ouverture à la connexion, skill pour tes agents IA.
 8. **Installation** : la progression s'affiche ligne à ligne, puis un récapitulatif.
