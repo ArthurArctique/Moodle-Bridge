@@ -156,6 +156,8 @@ struct DemoData {
                 ],
             ] as [String: Any],
             "history": history,
+            "new_courses": [["id": 6, "at": ago(30), "name": "Écologie évolutive", "status": "followed", "folder": "Écologie"]],
+            "add_new_courses": true, "courses_argv": ["/usr/bin/true"],
             "sync_argv": ["/usr/bin/true"], "token_argv": ["/usr/bin/true"],
             "ai": ai["current"]!, "ai_argv": ["/bin/sh", dir.appendingPathComponent("ai.sh").path],
         ]

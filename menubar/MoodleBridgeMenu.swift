@@ -193,12 +193,12 @@ struct Run: Decodable, Identifiable {
         if !ok { return error ?? "échec" }
         var parts: [String] = []
         let fresh = (new ?? 0) + (updated ?? 0)
-        if fresh > 0 { parts.append(fresh == 1 ? "1 nouveau fichier" : "\(fresh) nouveaux fichiers") }
+        if fresh > 0 { parts.append(Fmt.plural(fresh, "nouveau fichier", "nouveaux fichiers")) }
         if let n = inbox, n > 0 { parts.append("\(n) à classer") }
         if let n = zotero, n > 0 { parts.append("\(n) pour Zotero") }
-        if let n = imported, n > 0 { parts.append("\(n) importé(s) dans Zotero") }
-        if let n = removed, n > 0 { parts.append("\(n) retiré(s) de Moodle") }
-        if let n = errors, n > 0 { parts.append("\(n) erreur(s)") }
+        if let n = imported, n > 0 { parts.append(Fmt.plural(n, "importé dans Zotero", "importés dans Zotero")) }
+        if let n = removed, n > 0 { parts.append(Fmt.plural(n, "retiré de Moodle", "retirés de Moodle")) }
+        if let n = errors, n > 0 { parts.append(Fmt.plural(n, "erreur", "erreurs")) }
         return parts.isEmpty ? "rien de nouveau" : parts.joined(separator: " · ")
     }
 }
@@ -341,6 +341,8 @@ enum Fmt {
 
     static func date(_ ts: Double) -> Date { Date(timeIntervalSince1970: ts) }
 
+    static func plural(_ count: Int, _ one: String, _ many: String) -> String { "\(count) \(count < 2 ? one : many)" }
+
     static func decimal(_ value: Double) -> String {
         let formatter = NumberFormatter()
         formatter.locale = Locale(identifier: "fr_FR")
@@ -387,6 +389,7 @@ final class Bridge: ObservableObject {
     static let root = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Caches/moodle-bridge", isDirectory: true)
     #endif
+    static let shared = Bridge()
 
     @Published private(set) var snapshots: [Snapshot] = []
     @Published private(set) var now = Date()
@@ -408,9 +411,7 @@ final class Bridge: ObservableObject {
     /// Notes ouvertes dans l'app (« slug|clé » → instant du clic), en attendant que la tâche l'enregistre.
     @Published private(set) var opened: [String: Double] = [:]
 
-    private var noteStamps: [String: Date] = [:]
     private var notesCache: [String: NotesSnapshot] = [:]
-    private var sealStamps: [String: Date] = [:]
     private var sealedBySlug: [String: [String: String]] = [:]
     private var requestStamps: [String: Date] = [:]
     private var pendingRequests: [String: Int] = [:]
@@ -440,50 +441,45 @@ final class Bridge: ObservableObject {
         ticks += 1
         reload()
         if ticks % 5 == 0 || snapshots.contains(where: { isBusy($0) }) { now = Date() }
+        StatusIcon.shared.show(tooltip)
+    }
+
+    /// Fichier relu seulement s'il a changé ; nil s'il est inchangé ou illisible (nouvel essai au prochain tour).
+    private func fresh<T: Decodable>(_ type: T.Type, _ file: URL) -> T? {
+        guard let stamp = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date,
+              stamps[file.path] != stamp, let data = try? Data(contentsOf: file),
+              let value = try? decoder.decode(type, from: data) else { return nil }
+        stamps[file.path] = stamp
+        return value
     }
 
     func reload() {
         let fm = FileManager.default
         let dirs = (try? fm.contentsOfDirectory(at: Self.root, includingPropertiesForKeys: nil)) ?? []
         var found: [Snapshot] = []
-        var notesChanged = false
+        var changed = false, notesChanged = false
         for dir in dirs {
             let slug = dir.lastPathComponent
-            let notesFile = dir.appendingPathComponent("notes.json")
-            if let stamp = (try? fm.attributesOfItem(atPath: notesFile.path))?[.modificationDate] as? Date,
-               noteStamps[slug] != stamp {
-                if let data = try? Data(contentsOf: notesFile),
-                   let notes = try? decoder.decode(NotesSnapshot.self, from: data) {
-                    notesCache[slug] = notes
-                    notesChanged = true
-                }
-                noteStamps[slug] = stamp
+            if let notes = fresh(NotesSnapshot.self, dir.appendingPathComponent("notes.json")) {
+                notesCache[slug] = notes
+                notesChanged = true
             }
-            let sealFile = dir.appendingPathComponent("notes-sealed.json")
-            if let stamp = (try? fm.attributesOfItem(atPath: sealFile.path))?[.modificationDate] as? Date,
-               sealStamps[slug] != stamp {
-                if let data = try? Data(contentsOf: sealFile), let sealed = try? decoder.decode(SealedNotes.self, from: data) {
-                    sealedBySlug[slug] = sealed.sealed
-                    notesChanged = true
-                }
-                sealStamps[slug] = stamp
+            if let sealed = fresh(SealedNotes.self, dir.appendingPathComponent("notes-sealed.json")) {
+                sealedBySlug[slug] = sealed.sealed
+                notesChanged = true
             }
             scanRequests(slug: slug, dir: dir.appendingPathComponent("notes-requests", isDirectory: true))
             let file = dir.appendingPathComponent("status.json")
-            guard let stamp = (try? fm.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date else { continue }
-            if stamps[slug] != stamp {
-                if let data = try? Data(contentsOf: file), let snap = try? decoder.decode(Snapshot.self, from: data) {
-                    cache[slug] = snap
-                }
-                stamps[slug] = stamp
+            if let snap = fresh(Snapshot.self, file) {
+                cache[slug] = snap
+                changed = true
             }
-            if let snap = cache[slug] {
-                found.append(snap)
-                if seenDates[slug] == nil { markSeen(slug) }  // premier lancement : rien de « nouveau »
-            }
+            guard fm.fileExists(atPath: file.path), let snap = cache[slug] else { continue }
+            found.append(snap)
+            if seenDates[slug] == nil { markSeen(slug) }  // premier lancement : rien de « nouveau »
         }
-        found.sort { $0.envName.localizedCompare($1.envName) == .orderedAscending }
-        if found.map({ "\($0.slug)\($0.generatedAt)" }) != snapshots.map({ "\($0.slug)\($0.generatedAt)" }) {
+        if changed || found.count != snapshots.count {
+            found.sort { $0.envName.localizedCompare($1.envName) == .orderedAscending }
             snapshots = found
             now = Date()
         }
@@ -751,9 +747,21 @@ final class Bridge: ObservableObject {
         return totalUnread > 0 ? "graduationcap.fill" : "graduationcap"
     }
 
+    /// Infobulle de l'icône : le plus urgent d'abord.
+    var tooltip: String {
+        guard !snapshots.isEmpty else { return "Moodle Bridge — clique pour installer" }
+        let states = snapshots.map { health($0) }
+        let worst = [Health.running, .failing, .late, .unknown, .ok].first(where: states.contains) ?? .ok
+        var parts = [worst.title.replacingOccurrences(of: "…", with: "")]
+        if totalUnread > 0 { parts.append(Fmt.plural(totalUnread, "nouveau document", "nouveaux documents")) }
+        if totalMysteries > 0 { parts.append(Fmt.plural(totalMysteries, "note à découvrir", "notes à découvrir")) }
+        return "Moodle Bridge — " + parts.joined(separator: " · ")
+    }
+
     // Actions
 
     func syncNow(_ snap: Snapshot) {
+        guard !isBusy(snap) else { return }
         kicked[snap.slug] = Date()
         message = nil
         let job = "gui/\(getuid())/\(snap.launchdLabel)"
@@ -992,12 +1000,25 @@ final class Bridge: ObservableObject {
         }
     }
 
+    /// Types que macOS lancerait au lieu de les afficher, ou qui mènent ailleurs ; et applications qui exécutent ce qu'on
+    /// leur donne. Un clic montre alors le fichier dans le Finder.
+    private static let runnable: Set = ["app", "command", "tool", "terminal", "workflow", "action", "jar", "pkg", "mpkg",
+                                        "mobileconfig", "prefpane", "webloc", "inetloc", "fileloc", "url"]
+    private static let runners: Set = ["com.apple.Terminal", "com.googlecode.iterm2", "org.python.PythonLauncher"]
+
+    static func opens(_ url: URL) -> Bool {
+        guard !runnable.contains(url.pathExtension.lowercased()),
+              let app = NSWorkspace.shared.urlForApplication(toOpen: url) else { return false }
+        return !runners.contains(Bundle(url: app)?.bundleIdentifier ?? "")
+    }
+
     func open(_ file: BridgeFile) {
         guard let path = file.path else { return openURL(file.moodleUrl) }
-        if FileManager.default.fileExists(atPath: path) {
-            NSWorkspace.shared.open(URL(fileURLWithPath: path))
-        } else {
+        let url = URL(fileURLWithPath: path)
+        if !FileManager.default.fileExists(atPath: path) {
             message = "Fichier introuvable (déplacé ?) : le prochain passage le retrouvera."
+        } else if !Self.opens(url) || !NSWorkspace.shared.open(url) {
+            reveal(file)
         }
     }
 
@@ -1010,12 +1031,18 @@ final class Bridge: ObservableObject {
         }
     }
 
+    /// Adresse web seulement : les liens viennent de Moodle, jamais de programme ni de fichier à lancer.
     func openURL(_ string: String?) {
-        if let string, let url = URL(string: string) { NSWorkspace.shared.open(url) }
+        guard let string, let url = URL(string: string), ["http", "https"].contains(url.scheme?.lowercased()) else { return }
+        NSWorkspace.shared.open(url)
     }
 
     func openIndex(_ snap: Snapshot) {
         guard let path = snap.indexPath else { return }
+        guard FileManager.default.fileExists(atPath: path) else {
+            message = "La note d'accueil n'existe pas encore : lance une synchronisation."
+            return
+        }
         var allowed = CharacterSet.alphanumerics
         allowed.insert(charactersIn: "/-._~")
         let obsidian = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "md.obsidian") != nil
@@ -1044,9 +1071,13 @@ final class Bridge: ObservableObject {
         }
     }
 
-    func openFolder(_ snap: Snapshot) { NSWorkspace.shared.open(URL(fileURLWithPath: snap.envRoot)) }
+    func openFolder(_ snap: Snapshot) {
+        if !NSWorkspace.shared.open(URL(fileURLWithPath: snap.envRoot)) { message = "Dossier des cours introuvable." }
+    }
 
-    func openLog(_ snap: Snapshot) { NSWorkspace.shared.open(URL(fileURLWithPath: snap.logPath)) }
+    func openLog(_ snap: Snapshot) {
+        if !NSWorkspace.shared.open(URL(fileURLWithPath: snap.logPath)) { message = "Aucun journal pour l'instant." }
+    }
 
     func setLaunchAtLogin(_ enabled: Bool) {
         do {
@@ -1069,7 +1100,7 @@ final class Bridge: ObservableObject {
 #endif
 struct MoodleBridgeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @StateObject private var bridge = Bridge()
+    @StateObject private var bridge = Bridge.shared
 
     var body: some Scene {
         MenuBarExtra {
@@ -1093,7 +1124,6 @@ struct MenuBarLabel: View {
             // Une note attend d'être découverte : son emoji, sans rien dire de la valeur
             if let emoji = bridge.mysteryEmoji { Text(mysteries > 1 ? "\(emoji)\(mysteries)" : emoji) }
         }
-        .help("Moodle Bridge")
     }
 
     // Le nom que l'icône donne aux gestionnaires de barre des menus (Thaw, Bartender…). Sans lui, macOS
@@ -1102,6 +1132,59 @@ struct MenuBarLabel: View {
     static func symbol(_ name: String) -> NSImage {
         NSImage(systemSymbolName: name, accessibilityDescription: "Moodle Bridge") ?? NSImage()
     }
+}
+
+/// L'infobulle de l'icône et son menu du clic droit, que `MenuBarExtra` ne propose pas.
+@MainActor
+final class StatusIcon: NSObject {
+    static let shared = StatusIcon()
+    private var monitor: Any?
+
+    func start() {
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown]) { event in
+            guard event.type == .rightMouseDown || event.modifierFlags.contains(.control),
+                  let button = Self.button(in: event.window) else { return event }
+            self.menu().popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY + 6), in: button)
+            return nil
+        }
+    }
+
+    func show(_ tooltip: String) {
+        for window in NSApp.windows {
+            if let button = Self.button(in: window), button.toolTip != tooltip { button.toolTip = tooltip }
+        }
+    }
+
+    /// Le bouton de l'icône, si la fenêtre est la sienne.
+    private static func button(in window: NSWindow?) -> NSStatusBarButton? {
+        func find(_ view: NSView?) -> NSStatusBarButton? {
+            guard let view else { return nil }
+            return view as? NSStatusBarButton ?? view.subviews.lazy.compactMap(find).first
+        }
+        return find(window?.contentView)
+    }
+
+    private func menu() -> NSMenu {
+        let bridge = Bridge.shared, menu = NSMenu()
+        menu.autoenablesItems = false
+        func add(_ title: String, _ action: Selector) -> NSMenuItem {
+            let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+            item.target = self
+            return item
+        }
+        add("Synchroniser maintenant", #selector(sync)).isEnabled = bridge.current.map { !bridge.isBusy($0) } ?? false
+        menu.addItem(.separator())
+        _ = add("Ajouter un Moodle…", #selector(install))
+        add("Ouvrir à la connexion", #selector(login)).state = SMAppService.mainApp.status == .enabled ? .on : .off
+        menu.addItem(.separator())
+        _ = add("Quitter Moodle Bridge", #selector(quit))
+        return menu
+    }
+
+    @objc private func sync() { if let snap = Bridge.shared.current { Bridge.shared.syncNow(snap) } }
+    @objc private func install() { SetupWindow.shared.show() }
+    @objc private func login() { Bridge.shared.setLaunchAtLogin(SMAppService.mainApp.status != .enabled) }
+    @objc private func quit() { NSApp.terminate(nil) }
 }
 
 enum Tab: String, CaseIterable, Identifiable {
@@ -1133,11 +1216,11 @@ enum Tab: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Niveau de compacité de la barre à partir duquel l'onglet n'affiche plus que son icône : sept titres et
-    /// leurs compteurs ne tiennent pas toujours dans la largeur du panneau.
+    /// Niveau de compacité de la barre à partir duquel l'onglet n'affiche plus que son icône, sauf s'il est ouvert : sept
+    /// titres et leurs compteurs ne tiennent pas toujours dans la largeur du panneau.
     var iconLevel: Int {
         switch self {
-        case .essentials: return 0
+        case .essentials: return 3
         case .runs, .ai: return 1
         default: return 2
         }
@@ -1161,18 +1244,19 @@ struct TabBar: View {
     let snap: Snapshot
 
     var body: some View {
-        // La plus lisible des barres qui tient : titres, puis Passages et IA en icônes, puis tout en icônes
+        // La plus lisible des barres qui tient : titres, puis Passages et IA en icônes, puis tout sauf l'onglet ouvert
         ViewThatFits(in: .horizontal) {
             bar(level: 0)
             bar(level: 1)
             bar(level: 2)
+            bar(level: 3)
         }
     }
 
     private func bar(level: Int) -> some View {
         HStack(spacing: 2) {
             ForEach(Tab.allCases.filter { $0 != .ai || snap.aiArgv != nil }) { tab in
-                let icon = tab.iconLevel <= level
+                let icon = tab.iconLevel <= level && tab != selection
                 Button { selection = tab } label: {
                     HStack(spacing: 4) {
                         if icon {
@@ -1221,7 +1305,10 @@ struct TabBar: View {
 
 struct PanelView: View {
     @EnvironmentObject var bridge: Bridge
-    @AppStorage("tab") private var tab = Tab.essentials
+    @AppStorage("tab") private var chosen = Tab.essentials
+
+    /// Sans IA dans cette édition du pont, l'onglet choisi ailleurs n'existe pas ici.
+    private var tab: Tab { chosen == .ai && bridge.current?.aiArgv == nil ? .essentials : chosen }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -1234,11 +1321,11 @@ struct PanelView: View {
                     .labelsHidden()
                 }
                 StatusCard(snap: snap)
-                TabBar(selection: $tab, snap: snap)
+                TabBar(selection: Binding(get: { tab }, set: { chosen = $0 }), snap: snap)
                 ScrollView {
                     Group {
                         switch tab {
-                        case .essentials: EssentialsView(snap: snap, tab: $tab)
+                        case .essentials: EssentialsView(snap: snap, tab: $chosen)
                         case .files: FilesList(snap: snap)
                         case .upcoming: DeadlinesList(snap: snap)
                         case .news: AnnouncementsList(snap: snap)
@@ -1272,7 +1359,8 @@ struct PanelView: View {
 
     private func opened() {
         bridge.panelOpened()
-        if bridge.consumeNewMysteries() { tab = .notes }
+        if bridge.consumeNewMysteries() { chosen = .notes }
+        if tab == .ai, let snap = bridge.current { bridge.refreshAI(snap) }
     }
 }
 
@@ -1342,7 +1430,7 @@ struct StatusCard: View {
                 .background(RoundedRectangle(cornerRadius: 7).fill(Color.red.opacity(0.09)))
             }
             HStack(spacing: 6) {
-                Chip(text: "\(snap.counts.tracked) fichiers suivis", symbol: "doc.on.doc", tint: .secondary)
+                Chip(text: Fmt.plural(snap.counts.tracked, "fichier suivi", "fichiers suivis"), symbol: "doc.on.doc", tint: .secondary)
                 if snap.counts.inbox > 0 {
                     Chip(text: "\(snap.counts.inbox) à classer", symbol: "tray", tint: .orange)
                 }
@@ -1702,7 +1790,7 @@ struct EssentialsView: View {
         var items: [Todo] = []
         let mysteries = bridge.notes(for: snap).map(bridge.mysteries) ?? 0
         if mysteries > 0 {
-            items.append(Todo(text: mysteries == 1 ? "1 note à découvrir" : "\(mysteries) notes à découvrir",
+            items.append(Todo(text: Fmt.plural(mysteries, "note à découvrir", "notes à découvrir"),
                               symbol: "gift", tint: .pink, tab: .notes))
         }
         // Pont plus ancien, sans la liste des nouveaux cours
@@ -2283,7 +2371,7 @@ struct AiPanel: View {
             .font(.caption)
         }
         .padding(.horizontal, 6)
-        .onAppear { bridge.refreshAI(snap) }
+        .task(id: snap.slug) { bridge.refreshAI(snap) }
     }
 
     private var header: some View {

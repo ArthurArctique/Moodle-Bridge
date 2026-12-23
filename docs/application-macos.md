@@ -19,6 +19,8 @@ Une petite icône dans la barre des menus. Un clic ouvre un panneau. Une fenêtr
   - synchronisation en cours ;
   - en retard (aucun passage réussi depuis longtemps) ;
   - en échec : Moodle injoignable ou jeton expiré, la raison est dans le panneau.
+
+  Au survol, l'infobulle résume l'état, les nouveaux documents et les notes à découvrir. Un **clic droit** (ou Ctrl-clic) permet de synchroniser, d'ajouter un Moodle, d'ouvrir l'application à la connexion ou de la quitter.
 - **Essentiel** (l'icône de maison, premier onglet) : ce qui compte en ce moment, sans IA.
   - les problèmes que l'état du pont n'affiche pas : classement automatique en panne, relevé des notes en échec ;
   - les notes à découvrir ;
@@ -28,15 +30,15 @@ Une petite icône dans la barre des menus. Un clic ouvre un panneau. Une fenêtr
   - les **examens et évaluations** : annonces des 14 derniers jours qui en parlent (convocation, partiel, CC, oral, restitution…), échéances jusqu'à 30 jours.
 
   Les annonces sont triées sur leur titre, par mots-clés : un titre qui annonce un changement (« Report des CC ») compte comme changement, pas comme examen. C'est le même résumé que la section « L'essentiel » de l'accueil du coffre.
-- **Documents** : les derniers arrivés, un clic pour les ouvrir. Sous chaque nom, le dossier où il a été rangé (« Matieres › GNF › TD › TD02 »), coupé au milieu s'il est long pour garder le premier et le dernier dossier. Au survol, le bouton dossier l'affiche dans le Finder ; l'infobulle donne le chemin complet et la raison du rangement (cours recopié comme sur Moodle, fichiers voisins, séance, IA…).
+- **Documents** : les derniers arrivés, un clic pour les ouvrir. Un fichier que macOS lancerait au lieu de l'afficher (script, installateur…) est montré dans le Finder. Sous chaque nom, le dossier où il a été rangé (« Matieres › GNF › TD › TD02 »), coupé au milieu s'il est long pour garder le premier et le dernier dossier. Au survol, le bouton dossier l'affiche dans le Finder ; l'infobulle donne le chemin complet et la raison du rangement (cours recopié comme sur Moodle, fichiers voisins, séance, IA…).
 - **Échéances** : devoirs et événements à venir.
 - **Annonces** : un clic affiche le résumé (ou le texte d'une annonce courte), un autre ouvre l'annonce sur Moodle. Le compteur de l'onglet ne montre que les annonces pas encore affichées : il disparaît dès que tu as ouvert l'onglet.
 - **Notes** (si activées) : une nouvelle note arrive en **mystère**, avec un emoji, une couleur et une énigme. Sa valeur ne s'affiche qu'au clic sur « Découvrir ».
 - **IA** : l'IA utilisée, son modèle et, pour une IA locale, son raisonnement. L'onglet sait aussi installer un outil, s'y connecter et l'essayer. Voir [Changer de modèle](ia.md#changer-de-modèle).
 - **Historique** des derniers passages et bouton **Synchroniser**, qui lance tout de suite la tâche planifiée.
-
-Quand les titres des onglets et leurs compteurs ne tiennent pas dans la largeur du panneau, Passages et IA passent en icônes, puis tous les onglets ; leur nom s'affiche au survol.
 - **Coffre** : ouvre la note d'accueil du coffre Obsidian. Si Obsidian ne connaît pas encore ce coffre, la note s'ouvre dans l'éditeur par défaut et le panneau indique quel dossier ouvrir comme coffre.
+
+Quand les titres des onglets et leurs compteurs ne tiennent pas dans la largeur du panneau, Passages et IA passent en icônes, puis les autres. L'onglet ouvert garde toujours son titre ; le nom des autres s'affiche au survol.
 
 Le panneau **ne contacte jamais Moodle** : il lit l'état que Moodle Bridge écrit dans `~/Library/Caches/moodle-bridge/` à chaque passage. Une seule application sert toutes les installations du Mac. Elle ne fait que lancer des commandes du pont :
 - les nouveaux cours : `courses --auto`, `--follow` et `--ignore`, qui changent les réglages ;
@@ -75,8 +77,8 @@ python3 scripts/moodle_bridge.py menubar install --config ~/Moodle/.moodle-bridg
 Elle s'ouvre au premier lancement s'il n'existe encore aucune installation, et à tout moment par « Ajouter un Moodle… » dans le menu ⋯ du panneau. Elle enchaîne :
 
 1. **Bienvenue** : vérifie Python et l'emplacement de l'application. Lancée depuis le zip ou Téléchargements, macOS l'exécute depuis un emplacement temporaire : il faut d'abord la ranger dans Applications.
-2. **Ton Moodle** : cherche ton établissement par son nom, sa ville ou son sigle, et choisis-le dans la liste. S'il n'y est pas, colle l'adresse de n'importe quelle page de ton Moodle, puis « Vérifier ». Voir [Trouver ton Moodle](premiere-connexion.md#trouver-ton-moodle).
-3. **Dossiers** : où ranger les cours, et le sous-dossier des notes Obsidian. Par défaut, c'est un nouvel environnement Obsidian, `~/Moodle`. Si un autre ordinateur range déjà tes cours, « Chercher celui d'un autre ordinateur… » le trouve dans iCloud, OneDrive ou Documents ; macOS peut te demander l'autorisation d'y lire. Voir [Un même dossier sur plusieurs ordinateurs](configuration.md#un-même-dossier-sur-plusieurs-ordinateurs). Documents, Bureau, iCloud et OneDrive sont signalés : macOS y bloque la synchronisation en arrière-plan sans autorisation.
+2. **Ton Moodle** : cherche ton établissement par son nom, sa ville ou son sigle, et choisis-le dans la liste, à la souris ou avec les flèches et Entrée. S'il n'y est pas, colle l'adresse de n'importe quelle page de ton Moodle, puis « Vérifier ». Voir [Trouver ton Moodle](premiere-connexion.md#trouver-ton-moodle).
+3. **Dossiers** : où ranger les cours, et le sous-dossier des notes Obsidian. Par défaut, c'est un nouvel environnement Obsidian, `~/Moodle`. Si un autre ordinateur range déjà tes cours, « Chercher celui d'un autre ordinateur… » le trouve dans iCloud, OneDrive ou Documents ; macOS peut te demander l'autorisation d'y lire. Voir [Un même dossier sur plusieurs ordinateurs](configuration.md#un-même-dossier-sur-plusieurs-ordinateurs). Documents, Bureau, iCloud et OneDrive sont signalés : macOS y bloque la synchronisation en arrière-plan sans autorisation. Un nouveau dossier dans un espace en ligne l'est aussi, parce que tes cours y partiraient.
 4. **IA** : aucune, une IA reliée à ton compte (Claude Code, Codex, Gemini) ou une IA locale (Ollama, LM Studio, Strata), avec son modèle, son raisonnement et le mode de rangement. **Installer** lance la commande officielle d'un outil absent dans le Terminal. La page se met à jour ensuite toute seule ; **Actualiser** la revérifie à la demande. Voir [Quelle IA choisir ?](ia.md#quelle-ia-choisir-)
 5. **Connexion** : par le navigateur, par identifiant et mot de passe, ou par clé de sécurité. Voir [Première connexion](premiere-connexion.md#depuis-lapplication-macos-windows).
 6. **Cours** : tous cochés, décoche ceux à laisser de côté. « Ajouter automatiquement les nouveaux cours » suit aussi ceux qui apparaîtront plus tard. Ce réglage se change ensuite dans le menu ⋯ du panneau.

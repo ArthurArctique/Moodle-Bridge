@@ -355,7 +355,9 @@ final class SetupModel: ObservableObject {
     @Published private(set) var probe: Probe?
     private var cli = BridgeCLI(base: [])
     // Ton Moodle : un établissement choisi dans l'annuaire, ou une adresse
+    static let mostSites = 5  // résultats affichés
     @Published private(set) var siteInput = ""
+    @Published private(set) var highlighted = 0  // résultat que choisit la touche Entrée
     @Published private(set) var picked: School?
     @Published private(set) var site: SiteInfo?
     private var siteCheckedFor: String?
@@ -542,8 +544,22 @@ final class SetupModel: ObservableObject {
     func typeSite(_ text: String) {
         guard text != siteInput else { return }
         siteInput = text
+        highlighted = 0
         picked = nil
         error = nil
+    }
+
+    /// Flèches haut et bas, sans quitter le champ. Faux s'il n'y a aucun résultat à parcourir.
+    func highlight(by offset: Int) -> Bool {
+        let shown = min(suggestions.count, Self.mostSites)
+        guard step == .site, shown > 0 else { return false }
+        highlighted = min(max(highlighted + offset, 0), shown - 1)
+        return true
+    }
+
+    func submitSite() {
+        let found = suggestions
+        if found.isEmpty { next() } else { pickSite(found[min(highlighted, found.count - 1)]) }
     }
 
     func pickSite(_ school: School) {
@@ -680,6 +696,29 @@ final class SetupModel: ObservableObject {
         return "macOS protège ce dossier : la synchronisation automatique, qui tourne en arrière-plan, risque d'y être "
             + "refusée. \(existing == nil ? "Préfère ~/Moodle, ou autorise" : "Autorise") ensuite python3 dans Réglages "
             + "Système › Confidentialité et sécurité › Accès complet au disque."
+    }
+
+    /// Service qui garde aussi le dossier choisi en ligne, nil s'il n'y en a pas.
+    private var cloud: String? {
+        let parts = Self.abbreviate(envPath).split(separator: "/").map(String.init)
+        guard parts.count > 1, parts[0] == "~" else { return nil }
+        if parts[1] == "Library" && parts.count > 3 {
+            if parts[2] == "Mobile Documents" { return "iCloud Drive" }
+            let name = parts[3].prefix(while: { $0 != "-" })  // « OneDrive-Université », « GoogleDrive-moi@exemple.fr »
+            return parts[2] == "CloudStorage" ? (name == "GoogleDrive" ? "Google Drive" : String(name)) : nil
+        }
+        if parts[1] == "Dropbox" { return "Dropbox" }
+        // Bureau et Documents, quand iCloud les synchronise
+        let option = ["Desktop": "FXICloudDriveDesktop", "Documents": "FXICloudDriveDocuments"][parts[1]]
+        return option.map { CFPreferencesGetAppBooleanValue($0 as CFString, "com.apple.finder" as CFString, nil) } == true
+            ? "iCloud Drive" : nil
+    }
+
+    /// Dossier neuf dans un espace en ligne ; un dossier partagé exprès avec un autre ordinateur n'a pas besoin de l'avis.
+    var cloudNotice: String? {
+        guard existing == nil, around == nil, let cloud else { return nil }
+        return "\(cloud) synchronise ce dossier : tes cours partiront aussi dans ton espace en ligne, et les fichiers qu'il ne "
+            + "garde pas sur ce Mac seront retéléchargés quand le pont les lira. Un dossier comme ~/Moodle évite les deux."
     }
 
     static func abbreviate(_ path: String) -> String { (path as NSString).abbreviatingWithTildeInPath }
@@ -1002,6 +1041,7 @@ final class SetupWindow: NSObject, NSWindowDelegate {
         window.title = title
         window.contentViewController = NSHostingController(rootView: SetupView().environmentObject(model))
         window.isReleasedWhenClosed = false
+        window.model = model
         window.center()
         window.delegate = self
         self.window = window
@@ -1030,6 +1070,14 @@ final class SetupNSWindow: NSWindow {
         "x": #selector(NSText.cut(_:)), "c": #selector(NSText.copy(_:)), "v": #selector(NSText.paste(_:)),
         "a": #selector(NSResponder.selectAll(_:)), "z": Selector(("undo:")), "w": #selector(NSWindow.performClose(_:)),
     ]
+    private static let arrows: [UInt16: Int] = [125: 1, 126: -1]
+    weak var model: SetupModel?
+
+    /// Dans la recherche d'établissement, les flèches parcourent les résultats au lieu de déplacer le curseur du champ.
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, let offset = Self.arrows[event.keyCode], model?.highlight(by: offset) == true { return }
+        super.sendEvent(event)
+    }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
@@ -1055,6 +1103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         DispatchQueue.global(qos: .utility).async { BridgeRuntime.refreshInstalledBridge() }
+        StatusIcon.shared.start()
         if !Self.hasInstallations() { SetupWindow.shared.show() }
     }
 
@@ -1254,7 +1303,7 @@ struct Notice<Actions: View>: View {
                 Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
-            HStack(spacing: 8) { actions() }
+            if Actions.self != EmptyView.self { HStack(spacing: 8) { actions() } }
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1412,11 +1461,10 @@ struct WelcomeStep: View {
 
 struct SiteStep: View {
     @EnvironmentObject var model: SetupModel
-    private static let most = 5
 
     var body: some View {
         let found = model.suggestions
-        let more = found.count - Self.most
+        let more = found.count - SetupModel.mostSites
         VStack(alignment: .leading, spacing: 18) {
             StepTitle(title: "Ton Moodle",
                       subtitle: "Cherche ton établissement par son nom, sa ville ou son sigle. Tu peux aussi coller l'adresse de "
@@ -1426,10 +1474,12 @@ struct SiteStep: View {
                           text: Binding(get: { model.siteInput }, set: { model.typeSite($0) }))
                     .textFieldStyle(.roundedBorder)
                     .font(.body)
-                    .onSubmit { if let first = found.first { model.pickSite(first) } else { model.next() } }
-                ForEach(found.prefix(Self.most)) { school in
-                    ChoiceCard(selected: false, title: school.name, detail: "\(model.city(of: school)) · \(school.host)",
-                               symbol: "building.columns") { model.pickSite(school) }
+                    .onSubmit { model.submitSite() }
+                ForEach(Array(found.prefix(SetupModel.mostSites).enumerated()), id: \.element.id) { index, school in
+                    ChoiceCard(selected: index == model.highlighted, title: school.name,
+                               detail: "\(model.city(of: school)) · \(school.host)", symbol: "building.columns") {
+                        model.pickSite(school)
+                    }
                 }
                 if more > 0 {
                     note("\(more) \(more > 1 ? "autres" : "autre") : précise le nom ou la ville.")
@@ -1495,6 +1545,9 @@ struct FoldersStep: View {
             if let warning = model.folderWarning {
                 Notice(symbol: "lock.shield", tint: .orange, text: warning)
             }
+            if let notice = model.cloudNotice {
+                Notice(symbol: "icloud", tint: .blue, text: notice)
+            }
             OptionToggle(title: "Notes Obsidian",
                          detail: "Une page d'accueil, une note par matière, les devoirs, les échéances et les annonces, "
                             + "régénérées à chaque passage, sans IA.",
@@ -1504,7 +1557,7 @@ struct FoldersStep: View {
                         Text("Sous-dossier").font(.caption)
                         TextField("Tableau de bord", text: $model.vaultName)
                             .textFieldStyle(.roundedBorder)
-                            .frame(width: 180)
+                            .frame(width: 270)  // « Tableau de bord (nom de ce Mac) »
                     }
                     .padding(.top, 4)
                 }

@@ -69,7 +69,7 @@ py scripts\moodle_bridge.py menubar install
 
 Elle s'ouvre au premier lancement s'il n'existe encore aucune installation, et à tout moment par « Ajouter un Moodle… ». Les étapes sont celles de [l'application macOS](application-macos.md#la-fenêtre-dinstallation), à quelques différences près :
 
-- **Dossiers** : les dossiers que Moodle Bridge range déjà sont cherchés dès l'ouverture, dans OneDrive, iCloud et les autres services en ligne, dans Documents, sur le Bureau et autour de tes coffres Obsidian. Un nouveau dossier dans OneDrive est signalé.
+- **Dossiers** : les dossiers que Moodle Bridge range déjà sont cherchés dès l'ouverture, dans OneDrive, iCloud et les autres services en ligne, dans Documents, sur le Bureau et autour de tes coffres Obsidian.
 - **IA** : **Installer** lance la commande officielle de l'outil dans PowerShell, où elle est affichée avant d'être lancée.
 - **Connexion** : l'application ne prend l'adresse `moodlemobile://` que le temps de la connexion, puis la rend. Le jeton va dans le Gestionnaire d'identification de Windows.
 - **Options** : la synchronisation automatique passe par le Planificateur de tâches, dossier « MoodleBridge ».
