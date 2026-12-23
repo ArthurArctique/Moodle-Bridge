@@ -63,6 +63,8 @@ def load_config(args):
     try:
         return config.load(args.config)
     except config.ConfigError as exc:
+        if snapshot and args.command == "sync":
+            snapshot.unreadable(args.config, str(exc))
         sys.exit(f"Configuration : {exc}")
 
 
@@ -912,6 +914,7 @@ def cmd_uninstall(args):
 def main(argv=None):
     system.utf8_stdio()
     system.refresh_path()
+    system.allow_online_files()
     parser = argparse.ArgumentParser(prog="moodle_bridge.py", description=__doc__ + "".join(EXTRA_EXAMPLES),
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)

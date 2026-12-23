@@ -241,6 +241,7 @@ Toute clé absente prend la valeur par défaut de `scripts/mb/config.py`.
 - **Modèle Codex refusé** (« not supported ») : choisir un modèle proposé par `ai status --json`, puis `ai set`.
 - **« Unable to find a vault »** dans Obsidian : le dossier qui contient `.obsidian` n'a pas encore été ouvert comme coffre (« Ouvrir un dossier comme coffre »).
 - **macOS, `Operation not permitted`** dans le journal de la tâche : macOS refuse à Python l'accès au dossier, souvent dans iCloud, OneDrive ou Documents. L'utilisateur l'autorise dans *Réglages Système → Confidentialité et sécurité*, ou choisit un autre dossier.
+- **macOS, `Resource deadlock avoided`** : OneDrive ou iCloud ne garde plus les réglages qu'en ligne. Le pont les retélécharge de lui-même depuis la version 1.3 ; avant, le mettre à jour.
 - **Windows**, la tâche ne tourne pas : *Planificateur de tâches → MoodleBridge*, colonne « Résultat de la dernière exécution » ; ou `schedule status`.
 - **Linux** : `crontab -l` doit contenir les lignes `# moodle-bridge:…`.
 - Erreurs d'API et limites connues : `api-moodle.md`.

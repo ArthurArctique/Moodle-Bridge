@@ -242,7 +242,11 @@ def load(path):
         raise ConfigError(f"configuration introuvable : {path}")
     try:
         raw = json.loads(path.read_text("utf-8"))
-    except ValueError as exc:
+    except PermissionError as exc:
+        advice = (" : autorise Python dans Réglages Système › Confidentialité et sécurité › Accès complet au disque"
+                  if system.IS_MAC else "")
+        raise ConfigError(f"accès refusé à {path}{advice}") from exc
+    except (OSError, ValueError) as exc:
         raise ConfigError(f"configuration illisible ({path}) : {exc}") from exc
     data = deep_merge(DEFAULTS, raw)
     if not data.get("site"):

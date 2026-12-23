@@ -10,6 +10,7 @@ environnements installés sur la machine.
 import json
 import os
 import time
+import unicodedata
 from pathlib import Path
 
 from . import courses, essentials, schedule, summaries, system, util, vault
@@ -171,6 +172,21 @@ def read(cfg):
         return json.loads(path(cfg).read_text("utf-8"))
     except (OSError, ValueError):
         return None
+
+
+def unreadable(config_path, reason, now=None):
+    """Configuration illisible : sans elle, le pont ne sait rien écrire. L'application montre au moins la raison, au lieu
+    de rester sur le dernier état connu."""
+    now = int(now or time.time())
+    target = unicodedata.normalize("NFC", str(Path(config_path).expanduser().resolve()))
+    for file in system.cache_root().glob(f"*/{FILENAME}"):
+        try:
+            data = json.loads(file.read_text("utf-8"))
+            if data["config"] == target:
+                util.write_json_atomic(file, {**data, "generated_at": now, "running": False, "last_attempt": now,
+                                              "last_error": reason, "last_error_kind": "config"})
+        except (OSError, ValueError, KeyError):
+            continue
 
 
 def write(cfg, state, running=False, scheduled=False, now=None):

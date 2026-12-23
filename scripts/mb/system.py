@@ -264,6 +264,16 @@ def refresh_path():
     os.environ["PATH"] = os.pathsep.join(folders)
 
 
+def allow_online_files():
+    """macOS : un fichier que OneDrive ou iCloud ne garde plus qu'en ligne est retéléchargé quand le pont, ou une commande
+    qu'il lance, le lit. Une tâche planifiée n'y a pas droit d'office : elle échouerait dès que la configuration ou l'état
+    a été retiré du disque pour faire de la place."""
+    if IS_MAC:
+        import ctypes
+        # sys/resource.h : IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS, IOPOL_MATERIALIZE_DATALESS_FILES_ON
+        ctypes.CDLL(None).setiopolicy_np(3, 0, 2)
+
+
 def command_dirs():
     """Dossiers où les outils d'IA s'installent, et que la tâche planifiée ou l'application n'ont pas dans leur PATH."""
     home = Path.home()

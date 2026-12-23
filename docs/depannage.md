@@ -55,6 +55,8 @@ Si le journal de la tâche contient `Operation not permitted`, macOS refuse à P
 - donne l'accès dans *Réglages Système → Confidentialité et sécurité → Accès complet au disque* à l'interpréteur Python indiqué par `schedule status` ;
 - ou choisis un dossier de cours hors de ces emplacements, comme `~/Moodle`.
 
+S'il contient `Resource deadlock avoided`, OneDrive ou iCloud ne garde plus les réglages qu'en ligne, et macOS refuse à une tâche en arrière-plan de les retélécharger. La version 1.3 règle ce problème : mets Moodle Bridge à jour.
+
 ### Windows
 
 Ouvre le *Planificateur de tâches*, puis le dossier **MoodleBridge**. La colonne « Résultat de la dernière exécution » doit valoir `0x0`.

@@ -4,6 +4,7 @@ Aucun accès réseau, aucune tâche planifiée réelle, aucun modèle réel. Lan
 python3 -I -m unittest discover tests
 """
 
+import ctypes
 import io
 import json
 import os
@@ -15,7 +16,8 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from mb import api, config, courses, credentials, schedule, texts, util, wizard  # noqa: E402
+import moodle_bridge  # noqa: E402
+from mb import api, config, courses, credentials, schedule, system, texts, util, wizard  # noqa: E402
 
 try:
     from mb import llm
@@ -25,6 +27,10 @@ try:
     from mb import skillgen
 except ImportError:  # édition sans skill
     skillgen = None
+try:
+    from mb import snapshot
+except ImportError:  # édition sans application
+    snapshot = None
 
 SITE = "https://moodle.test"
 
@@ -80,6 +86,51 @@ class ScheduleTest(unittest.TestCase):
         self.assertTrue(lines[1].startswith("0 */2 * * * "))
         self.assertTrue(lines[2].startswith("@reboot "))
         self.assertIn("'", lines[1])  # chemin avec espace : guillemets du shell
+
+
+class UnreadableConfigTest(unittest.TestCase):
+    """La tâche planifiée ne peut plus lire sa configuration : dossier protégé par macOS, fichier resté en ligne…"""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.cache = Path(folder.name) / "cache"
+        patcher = mock.patch.object(system, "cache_root", lambda: self.cache)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.cfg = make_config(folder.name)
+
+    def sync(self, error):
+        with mock.patch.object(Path, "read_text", side_effect=error), self.assertRaises(config.ConfigError) as caught:
+            config.load(self.cfg.path)
+        with mock.patch.object(config, "load", side_effect=caught.exception), self.assertRaises(SystemExit):
+            moodle_bridge.main(["sync", "--config", str(self.cfg.path)])
+        return str(caught.exception)
+
+    @unittest.skipUnless(snapshot, "édition sans application")
+    def test_the_application_shows_why(self):
+        snapshot.write(self.cfg, {"last_error": "Moodle inaccessible : HTTP 403 Forbidden", "last_error_kind": "network"}, now=1000)
+        reason = self.sync(PermissionError(1, "Operation not permitted"))
+        self.assertIn("accès refusé", reason)
+        seen = snapshot.read(self.cfg)
+        self.assertEqual((seen["last_error"], seen["last_error_kind"]), (reason, "config"))
+        self.assertGreater(seen["generated_at"], 1000)
+        snapshot.write(self.cfg, {})  # passage suivant réussi
+        self.assertIsNone(snapshot.read(self.cfg)["last_error"])
+
+    def test_other_installations_are_untouched(self):
+        other = self.cache / "autre" / "status.json"
+        util.write_json_atomic(other, {"config": "/ailleurs/config.json", "last_error": None})
+        self.assertIn("configuration illisible", self.sync(OSError(11, "Resource deadlock avoided")))
+        self.assertEqual(json.loads(other.read_text("utf-8")), {"config": "/ailleurs/config.json", "last_error": None})
+
+    @unittest.skipUnless(system.IS_MAC, "réglage de macOS")
+    def test_files_kept_online_may_be_read(self):
+        libc = ctypes.CDLL(None)
+        self.addCleanup(libc.setiopolicy_np, 3, 0, libc.getiopolicy_np(3, 0))
+        libc.setiopolicy_np(3, 0, 1)  # ce qu'une tâche planifiée reçoit
+        system.allow_online_files()
+        self.assertEqual(libc.getiopolicy_np(3, 0), 2)
 
 
 @unittest.skipIf(llm is None, "édition sans modèle de langage")
