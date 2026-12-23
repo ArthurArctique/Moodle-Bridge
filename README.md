@@ -2,6 +2,8 @@
 
 **Tes cours Moodle dans un dossier de ton ordinateur, à jour tout seul.**
 
+**Sur Mac et sur Windows** : [télécharger pour macOS](../../releases/latest/download/Moodle-Bridge-macOS.zip) · [télécharger pour Windows](../../releases/latest/download/Moodle-Bridge-Windows.exe) · [comment l'installer](#sur-mac--télécharge-lapplication)
+
 Moodle Bridge se connecte à ton Moodle comme le fait l'appli mobile officielle et récupère automatiquement :
 - les **documents** des cours (PDF, diaporamas, sujets, archives…), rangés dans un dossier par cours ;
 - les **devoirs et échéances** ;
@@ -14,16 +16,39 @@ Il tient à jour un **coffre Obsidian** bien rangé : une page d'accueil, une no
 - **Rien n'est écrasé** : tes annotations dans un PDF restent intactes. Une nouvelle version arrive à côté de l'ancienne.
 - **Python seul**, sans paquet à installer. macOS et Windows, et en théorie Linux ([non testé](#prérequis)).
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/img/demo-sombre.gif">
-    <img src="docs/img/demo-clair.gif" width="45%" alt="Panneau de l'application : synchronisation, échéances, résumé d'une annonce, note mystère découverte, choix de l'IA">
-  </picture>
-</p>
+<table align="center">
+  <tr>
+    <th width="50%">macOS</th>
+    <th width="50%">Windows</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/img/demo-sombre.gif">
+        <img src="docs/img/demo-clair.gif" alt="Panneau de l'application sur Mac : nouveau cours, synchronisation, échéances, résumé d'une annonce, note mystère découverte, choix de l'IA">
+      </picture>
+    </td>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/img/windows-essentiel-sombre.png">
+        <img src="docs/img/windows-essentiel-clair.png" alt="Le même panneau sur Windows, onglet Essentiel">
+      </picture>
+    </td>
+  </tr>
+</table>
 
 <p align="center">
-  <em>L'application de barre des menus (macOS), avec des données fictives. Sous Windows, la même se loge dans la <a href="docs/application-windows.md">zone de notification</a>.</em>
+  <em>La même application, dans la <a href="docs/application-macos.md">barre des menus de macOS</a> et dans la <a href="docs/application-windows.md">zone de notification de Windows</a>. Les données sont fictives.</em>
 </p>
+
+## Nouveau dans la version 1.3
+
+- **Une application pour Windows**, avec la même fenêtre d'installation et les mêmes onglets que sur Mac.
+- **Ton établissement se cherche par son nom**, sa ville ou son sigle : plus besoin de connaître l'adresse de ton Moodle.
+- **Les nouveaux cours s'ajoutent tout seuls**, ou attendent ta réponse dans l'onglet Essentiel : à toi de choisir.
+- **Des IA qui tournent sur ton ordinateur** : Ollama, LM Studio et Strata, avec le modèle et le raisonnement de ton choix. L'application sait aussi installer une IA et t'y connecter.
+- **Un même dossier pour plusieurs ordinateurs**, dans OneDrive ou iCloud : le deuxième reprend les cours, les règles et les documents du premier.
+- **Sur Mac**, un clic droit sur l'icône pour synchroniser, et la synchronisation automatique ne s'arrête plus quand OneDrive ou iCloud ne garde un fichier qu'en ligne.
 
 ## Le plus rapide : confie l'installation à ton agent IA
 
@@ -49,7 +74,7 @@ Pas de terminal, pas de `git` : l'application s'installe comme n'importe quelle 
 
 1. Ouvre le zip et glisse **Moodle Bridge** dans le dossier **Applications**.
 2. Ouvre-la. La première fois, macOS refuse : l'application n'est pas signée par un compte développeur Apple (payant). Va dans **Réglages Système › Confidentialité et sécurité**, puis clique sur **Ouvrir quand même** en bas de la page.
-3. Suis la fenêtre : ton établissement, à chercher par son nom, puis le dossier des cours, une IA si tu veux, la connexion et les cours à suivre. C'est tout.
+3. Suis la fenêtre : ton établissement, à chercher par son nom, puis le dossier des cours, une IA si tu veux, la connexion et les cours à suivre. C'est tout : une petite toque apparaît dans la barre des menus, en haut à droite de l'écran.
 
 La connexion par la page de ton établissement (CAS, ENT…) se fait dans le navigateur, et le jeton revient tout seul dans l'application : pas besoin des outils de développement. Il faut Python 3.9 ou plus récent ; s'il manque, la fenêtre propose d'installer les outils d'Apple, qui le fournissent.
 
@@ -111,7 +136,7 @@ L'assistant pose quelques questions. Chacune a une valeur par défaut : Entrée 
 5. **La fréquence** de synchronisation : toutes les 2 h par défaut.
 6. **La connexion à Moodle**, voir juste en dessous.
 7. **Les cours à suivre** : tous par défaut, tu peux en exclure. Ceux qui apparaîtront plus tard sont ajoutés automatiquement, sauf si tu réponds non.
-8. **Pour finir** : première synchronisation, synchronisation automatique, puis selon l'édition l'application macOS et le skill pour tes agents IA.
+8. **Pour finir** : première synchronisation, synchronisation automatique, puis selon l'édition l'application (macOS, Windows) et le skill pour tes agents IA.
 
 Tu peux relancer `install.py` quand tu veux, par exemple pour ajouter des cours ou activer l'IA. L'installation est mise à jour sans rien perdre.
 
@@ -270,16 +295,16 @@ Pour un autre agent, utilise `--dest <dossier de skills de l'agent>`. Tu n'as pa
 ## Application (macOS et Windows)
 
 L'application affiche, dans la barre des menus de macOS ou la zone de notification de Windows :
-- une icône d'état : à jour, en cours, en retard ou en échec ;
+- une icône d'état : à jour, en cours, en retard ou en échec. Au survol, elle dit où tu en es ; un clic droit propose de synchroniser ;
 - le nombre de nouveaux documents ;
-- un onglet **Essentiel** : nouveaux cours, changements annoncés (report, annulation, salle…), échéances de la semaine, examens, problèmes du pont ;
+- un onglet **Essentiel** : nouveaux cours à suivre ou à ignorer, changements annoncés (report, annulation, salle…), échéances de la semaine, examens, problèmes du pont ;
 - un panneau avec les derniers documents, les échéances et les annonces (résumé au clic) ;
 - les nouvelles notes publiées sur Moodle, en « mystère » jusqu'à ce que tu cliques pour les découvrir (facultatif, `notes.enabled`) ;
 - un onglet **IA** pour installer une IA, s'y connecter, et choisir son modèle et son raisonnement ;
 - un bouton « Synchroniser », et un bouton « Coffre » qui ouvre l'accueil dans Obsidian.
 
 Deux façons de l'avoir :
-- **la télécharger**, déjà compilée, avec sa fenêtre d'installation : voir [Sur Mac](#sur-mac--télécharge-lapplication) ou [Sur Windows](#sur-windows--télécharge-lapplication) ;
+- **la télécharger**, déjà compilée, avec sa fenêtre d'installation, qui te guide de la recherche de ton Moodle à la première synchronisation : voir [Sur Mac](#sur-mac--télécharge-lapplication) ou [Sur Windows](#sur-windows--télécharge-lapplication) ;
 - **la compiler** pendant `install.py`. Sur Mac, il faut les outils de développement d'Apple (`xcode-select --install`) ; sur Windows, rien de plus.
 
 Si le jeton expire, « Renouveler le jeton… » ouvre une fenêtre de connexion. Voir [docs/application-macos.md](docs/application-macos.md) et [docs/application-windows.md](docs/application-windows.md).
