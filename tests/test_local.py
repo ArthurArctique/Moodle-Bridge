@@ -75,7 +75,8 @@ class LocalCase(unittest.TestCase):
         return patcher.start()
 
     def setUp(self):
-        self.patch(llm, "locate", lambda engine, configured=None: f"/outils/{engine}")
+        for module in (llm, ai):
+            self.patch(module, "locate", lambda engine, configured=None: f"/outils/{engine}")
 
     def tearDown(self):
         local.release()  # avant l'arrêt des faux serveurs : Windows met 2 s à refuser une connexion

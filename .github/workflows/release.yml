@@ -27,6 +27,9 @@ jobs:
       - name: Tests
         run: python3 -I -m unittest discover tests
 
+      - name: Tests avec le Python d'Apple (3.9), souvent le seul d'un Mac
+        run: /usr/bin/python3 -I -m unittest discover tests
+
       - name: Application
         run: |
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then

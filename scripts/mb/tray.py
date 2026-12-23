@@ -108,7 +108,7 @@ def _own_app(path):
 def _check_real(dest):
     """Un programme du Microsoft Store (Python compris) écrit dans AppData par une copie privée que Windows ne montre
     à aucun autre programme : l'application y serait introuvable."""
-    if "\\packages\\" in str(dest.resolve()).lower() + "\\":
+    if "packages" in (part.lower() for part in dest.resolve().parts):
         raise BuildError("Windows isole les fichiers écrits par ce programme (Python du Microsoft Store, ou terminal d'une "
                          "application du Store). Relance la commande depuis PowerShell, avec le Python de python.org")
 

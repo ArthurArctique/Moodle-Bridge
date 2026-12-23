@@ -14,7 +14,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import FEATURES, EDITION, __version__, schedule, system
+from . import FEATURES, EDITION, __version__, schedule, system, util
 
 REPO = Path(__file__).resolve().parents[2]
 SKILL_SRC = REPO / "skill"
@@ -147,5 +147,5 @@ def install(cfg, dest):
         if target.exists():
             shutil.rmtree(target)
         shutil.copytree(SKILL_SRC / folder, target)
-    (dest / "SKILL.md").write_text(text, encoding="utf-8", newline="\n")
+    util.write_text_atomic(dest / "SKILL.md", text)
     return dest
