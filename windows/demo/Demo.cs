@@ -75,6 +75,17 @@ namespace MoodleBridge
                 model.Step = step;
                 Save(new SetupView(model), "installation-" + (int)step + "-" + step.ToString().ToLowerInvariant(), false);
             }
+            model.Environments = data["environments"].List;
+            model.Step = Step.Welcome;
+            Save(new SetupView(model), "installation-0-existant", false);
+            model.Step = Step.Folders;
+            string existing = model.FolderChoices[0][0];
+            model.PickFolder(existing);
+            Save(new SetupView(model) { Height = double.NaN }, "installation-2-existant", false);
+            model.OtherFolder = Path.Combine(existing, "Cours");
+            model.PickFolder(model.OtherFolder);
+            Save(new SetupView(model) { Height = double.NaN }, "installation-2-dedans", false);
+            model.Environments = new List<Node>();
             model.Step = Step.Login;
             model.ConnectedAs = "Camille Exemple";
             Save(new SetupView(model), "installation-4-connecte", false);

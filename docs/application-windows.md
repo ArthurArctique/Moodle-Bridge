@@ -32,7 +32,7 @@ Les mêmes onglets que sur Mac : **Essentiel**, **Documents**, **À venir**, **A
 
 Le panneau **ne contacte jamais Moodle** : il lit l'état que Moodle Bridge écrit dans `%LOCALAPPDATA%\moodle-bridge\Cache\` à chaque passage, et ne fait que lancer des commandes du pont. Une seule application sert toutes les installations du PC.
 
-Une installation faite sur un autre ordinateur n'apparaît pas, même si son dossier est partagé par OneDrive : son état reste sur l'ordinateur qui synchronise. Ne fais pas synchroniser le même dossier par deux ordinateurs, ils écriraient les mêmes fichiers en même temps.
+Une installation faite sur un autre ordinateur n'apparaît pas, même si son dossier est partagé par OneDrive : son état reste sur l'ordinateur qui synchronise. Pour la suivre d'ici aussi, installe Moodle Bridge sur ce PC avec le même dossier : voir [Un même dossier sur plusieurs ordinateurs](configuration.md#un-même-dossier-sur-plusieurs-ordinateurs).
 
 ## Installation
 
@@ -69,7 +69,7 @@ py scripts\moodle_bridge.py menubar install
 
 Elle s'ouvre au premier lancement s'il n'existe encore aucune installation, et à tout moment par « Ajouter un Moodle… ». Les étapes sont celles de [l'application macOS](application-macos.md#la-fenêtre-dinstallation), à quelques différences près :
 
-- **Dossiers** : un dossier OneDrive est signalé, à cause des conflits entre ordinateurs. Un dossier déjà installé depuis un autre ordinateur demande une confirmation avant d'être repris.
+- **Dossiers** : les dossiers que Moodle Bridge range déjà sont cherchés dès l'ouverture, dans OneDrive, iCloud et les autres services en ligne, dans Documents, sur le Bureau et autour de tes coffres Obsidian. Un nouveau dossier dans OneDrive est signalé.
 - **IA** : **Installer** lance la commande officielle de l'outil dans PowerShell, où elle est affichée avant d'être lancée.
 - **Connexion** : l'application ne prend l'adresse `moodlemobile://` que le temps de la connexion, puis la rend. Le jeton va dans le Gestionnaire d'identification de Windows.
 - **Options** : la synchronisation automatique passe par le Planificateur de tâches, dossier « MoodleBridge ».

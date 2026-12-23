@@ -123,6 +123,8 @@ COURSES = [("GEN", "Génétique — L3 Biologie"), ("STAT", "Statistiques appliq
 SETUP = {
     "probe": {"version": tray.__version__, "default_env": str(Path.home() / "Moodle"), "obsidian": True,
               "vaults": [str(Path.home() / "Documents" / "Études")], "engines": ENGINES, "installs": [], "sites": sites.for_app()},
+    "environments": [{"path": str(Path.home() / "OneDrive" / "Licence 3"), "site": SITE, "mine": False, "courses": 5,
+                      "last_sync": NOW - 40 * HOUR, "vault": "Tableau de bord (PC-CAMILLE)"}],
     "site": {"site": SITE, "sitename": "Université Exemple", "usable": True, "login": "browser"},
     "launch": {"method": "browser", "passport": "x", "url": SITE},
     "courses": [{"id": n, "shortname": code, "fullname": name, "configured": False, "ignored": False}

@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
@@ -58,9 +59,13 @@ namespace MoodleBridge
         public string SiteInput = "", SiteCheckedFor;
         public Node Picked, Site;
         // Dossiers
+        const string Notes = "Tableau de bord";
         public string EnvPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Moodle"), OtherFolder;
-        public bool VaultOn = true, ForeignAccepted;
-        public string VaultName = "Tableau de bord";
+        public List<Node> Environments = new List<Node>();  // déjà rangés par Moodle Bridge, depuis ce PC ou un autre ordinateur
+        public bool VaultOn = true;
+        public string VaultName = Notes;
+        string otherNotes;    // dossier de notes que le pont conseille dans OtherFolder
+        bool folderChosen;    // choix fait par l'utilisateur
         // IA
         public string Engine = "none", Model, Reasoning;
         public string Console;   // ce qui se passe dans la console ouverte d'ici
@@ -182,7 +187,7 @@ namespace MoodleBridge
                 {
                     case Step.Welcome: return Checked && Python != null && Probe != null;
                     case Step.Site: return SiteAddress != null;
-                    case Step.Folders: return EnvPath != "" && (!VaultOn || VaultName.Trim() != "") && (!Foreign || ForeignAccepted);
+                    case Step.Folders: return EnvPath != "" && (!VaultOn || VaultName.Trim() != "");
                     case Step.Ai: return Model != null || SelectedEngine == null || !AiTool.IsLocal(SelectedEngine);
                     case Step.Login: return Connected;
                     case Step.Courses: return Excluded.Count < Courses.Count;
@@ -198,7 +203,11 @@ namespace MoodleBridge
             Error = null;
             switch (Step)
             {
-                case Step.Site: if (SiteVerified) Go(Step.Folders); else CheckSite(); break;
+                case Step.Site:
+                    if (!SiteVerified) { CheckSite(); break; }
+                    if (!folderChosen) SetFolder(FolderChoices[0][0]);
+                    Go(Step.Folders);
+                    break;
                 case Step.Ai: Step = Step.Login; PrepareLogin(); break;
                 case Step.Login: if (Renewal != null) Close(); else { Step = Step.Courses; LoadCourses(); } break;
                 case Step.Options:
@@ -226,7 +235,8 @@ namespace MoodleBridge
                     string script = await Task.Run(() => Runtime.Script());
                     command = new List<string> { Python.Path, "-I", script };
                     Adopt(await Call(new[] { "init", "--probe" }, null, null));
-                    EnvPath = Probe["default_env"].Str ?? EnvPath;
+                    EnvPath = NewFolder;
+                    await FindEnvironments();
                 }
                 finally { Checked = true; }
             });
@@ -236,6 +246,14 @@ namespace MoodleBridge
         public List<string> Installs
         {
             get { return Probe == null ? new List<string>() : Probe["installs"].Strings.Select(p => Path.GetDirectoryName(Path.GetDirectoryName(p))).ToList(); }
+        }
+
+        /// Les dossiers de cours que Moodle Bridge range déjà. Un échec ne retient pas l'installation : elle en crée un nouveau.
+        async Task FindEnvironments()
+        {
+            try { Environments = (await Call(new[] { "find-env", "--json" }, null, null))["environments"].List; }
+            catch (SetupError e) { Runtime.Log("recherche d'un environnement : " + e.Message); }
+            if (SiteInput == "" && Installs.Count == 0 && Environments.Count > 0) SiteInput = Environments[0]["site"].Str;  // sans doute le même Moodle
         }
 
         /// Adresse à vérifier ; null tant que le champ contient un nom à chercher.
@@ -278,37 +296,77 @@ namespace MoodleBridge
             });
         }
 
-        /// Dossiers proposés : Moodle dans le dossier personnel, puis un sous-dossier des coffres Obsidian existants.
-        public IEnumerable<string[]> FolderChoices
+        string NewFolder { get { return Probe == null ? EnvPath : Probe["default_env"].Str ?? EnvPath; } }
+
+        public static string Address(string site) { return Regex.Replace((site ?? "").Trim().TrimEnd('/'), @"^(https?://)?(www\.)?", "", RegexOptions.IgnoreCase).ToLowerInvariant(); }
+        static bool Same(string path, Node env) { return string.Equals(path.TrimEnd('\\'), env["path"].Str.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase); }
+        static bool Inside(string path, Node env) { return path.StartsWith(env["path"].Str.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase); }
+
+        /// Environnements du Moodle choisi : celui de ce PC d'abord, puis ceux d'autres ordinateurs.
+        List<Node> Known { get { return Environments.Where(e => Site != null && Address(e["site"].Str) == Address(Site["site"].Str)).ToList(); } }
+
+        /// Ce que le dossier choisi est déjà : un environnement de ce Moodle, l'intérieur de l'un d'eux, ou le dossier d'un autre Moodle.
+        public Node Existing { get { return Known.FirstOrDefault(e => Same(EnvPath, e)); } }
+        public Node Around { get { return Existing != null ? null : Known.FirstOrDefault(e => Inside(EnvPath, e)); } }
+        public Node Taken { get { return Existing != null ? null : Environments.FirstOrDefault(e => Same(EnvPath, e)); } }
+
+        /// Dossiers proposés : ceux qui sont déjà rangés, sinon un nouveau, puis un sous-dossier des coffres Obsidian.
+        public List<string[]> FolderChoices
         {
             get
             {
-                string home = Probe == null ? EnvPath : Probe["default_env"].Str ?? EnvPath;
-                yield return new[] { home, "Nouveau dossier, utilisable comme coffre Obsidian" };
+                List<Node> known = Known;
+                List<string[]> choices = known.Select(e => new[] { e["path"].Str, Describe(e) }).ToList();
+                choices.Add(new[] { NewFolder, "Nouvel environnement Obsidian, créé pour tes cours" });
                 foreach (string vault in (Probe == null ? new List<string>() : Probe["vaults"].Strings).Take(3))
-                    yield return new[] { Path.Combine(vault, "Moodle"), "Dans ton coffre Obsidian « " + Path.GetFileName(vault.TrimEnd('\\', '/')) + " »" };
+                {
+                    string folder = Path.Combine(vault, "Moodle");
+                    if (!known.Any(e => Same(folder, e) || Inside(folder, e)))  // les cours y seraient en double
+                        choices.Add(new[] { folder, "Dans ton coffre Obsidian « " + Path.GetFileName(vault.TrimEnd('\\', '/')) + " »" });
+                }
+                if (OtherFolder != null && !choices.Any(c => string.Equals(c[0], OtherFolder, StringComparison.OrdinalIgnoreCase))) choices.Add(new[] { OtherFolder, "Dossier choisi" });
+                return choices;
             }
         }
 
-        public void SetFolder(string path)
+        static string Describe(Node env)
+        {
+            string day = "synchronisé le " + Fmt.Date(env["last_sync"].Num ?? 0).ToString("d MMMM", Fmt.French);
+            return env["mine"].Bool ? "Environnement de ce PC, " + day : "Environnement existant : " + env["courses"].Int + " cours, " + day + " par un autre ordinateur";
+        }
+
+        /// Retient un dossier, avec les notes Obsidian qu'il a déjà ou que le pont y conseille.
+        void SetFolder(string path)
         {
             EnvPath = path;
-            ForeignAccepted = false;
+            Node env = Existing;
+            if (env != null && env["mine"].Bool) VaultOn = env["vault"].Exists;
+            VaultName = (env != null ? env["vault"].Str : path == OtherFolder ? otherNotes : null) ?? Notes;
             Changed();
         }
 
-        public bool HasInstall { get { return File.Exists(Path.Combine(EnvPath, ".moodle-bridge", "config.json")); } }
+        public void PickFolder(string path) { folderChosen = true; SetFolder(path); }
 
-        /// Une installation que ce PC ne connaît pas : faite sur un autre ordinateur, dans un dossier synchronisé.
-        public bool Foreign
+        /// Un dossier choisi à la main : le pont dit s'il est déjà rangé, seul ou dans un dossier plus grand.
+        public void OpenFolder(string path)
         {
-            get { return HasInstall && !Installs.Any(i => string.Equals(Path.GetFullPath(i), Path.GetFullPath(EnvPath), StringComparison.OrdinalIgnoreCase)); }
+            OtherFolder = path;
+            otherNotes = null;
+            PickFolder(path);
+            Do("Lecture du dossier…", async () =>
+            {
+                Node found = await Call(new[] { "find-env", path, "--json" }, null, null);
+                Environments.AddRange(found["environments"].List.Where(e => !Environments.Any(known => Same(e["path"].Str, known))));
+                otherNotes = found["vault"].Str;
+                SetFolder(EnvPath);
+            });
         }
 
         public string FolderWarning
         {
             get
             {
+                if (Existing != null || Around != null) return null;  // partagé exprès entre deux ordinateurs, ou à éviter
                 string cloud = new[] { "OneDrive", "OneDriveCommercial", "OneDriveConsumer" }.Select(Environment.GetEnvironmentVariable)
                     .FirstOrDefault(p => !string.IsNullOrEmpty(p) && (EnvPath + "\\").StartsWith(p.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase));
                 return cloud == null ? null : "OneDrive synchronise ce dossier : tes cours partiront aussi dans ton espace en ligne, et les fichiers qu'il ne garde "
@@ -529,7 +587,7 @@ namespace MoodleBridge
 
         // ---------------------------------------------------------------- résumé
 
-        public string VaultPath { get { return VaultOn ? Path.Combine(EnvPath, VaultName.Trim()) : null; } }
+        public string VaultPath { get { return VaultOn ? Path.Combine(EnvPath, VaultName.Trim().Replace('/', '\\')) : null; } }
 
         public string EngineSummary
         {
@@ -546,10 +604,10 @@ namespace MoodleBridge
 
         public static string IntervalLabel(int minutes) { return minutes < 60 ? minutes + " min" : minutes / 60 + " h"; }
 
-        /// Coffre Obsidian où se trouvent les notes, si le dossier des cours est dans un coffre existant.
+        /// Coffre Obsidian existant où se trouvent les notes.
         public string EnclosingVault
         {
-            get { return Probe == null ? null : Probe["vaults"].Strings.FirstOrDefault(v => EnvPath.StartsWith(v.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)); }
+            get { return Probe == null ? null : Probe["vaults"].Strings.FirstOrDefault(v => (VaultPath ?? EnvPath).StartsWith(v.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)); }
         }
     }
 
@@ -856,6 +914,7 @@ namespace MoodleBridge
         {
             Button card = Ui.Row(Ui.Line(11, new UIElement[] { mark },
                                          Ui.V(1, new MiddleText(title, 13, "Fg"), detail == null ? null : Ui.Lines(detail, 2, 11.5, "Fg2")), accessory), title, choose);
+            if (detail != null) AutomationProperties.SetHelpText(card, detail);
             card.Padding = new Thickness(12, 8, 12, 9);
             card.BorderThickness = new Thickness(1);
             card.Background = Theme.Brush("Card");
@@ -915,6 +974,9 @@ namespace MoodleBridge
                 model.Checked && !missing && model.Probe == null ? Ui.Button("Réessayer", Glyph.Refresh, model.Check) : null,
                 installs.Count == 0 ? null : Ui.Notice(Glyph.Info, "Blue", "Moodle Bridge est déjà installé sur ce PC (" + string.Join(", ", installs.Select(Short))
                                                        + "). Continuer ajoute un autre Moodle, ou met à jour l'installation du même dossier."),
+                installs.Count > 0 || model.Environments.Count == 0 ? null
+                    : Ui.Notice(Glyph.Info, "Blue", "Un autre ordinateur range déjà tes cours dans " + Short(model.Environments[0]["path"].Str)
+                                                    + ". Tu pourras utiliser ce dossier ici aussi, à l'étape Dossiers."),
                 Small("Compte cinq minutes : ton Moodle, l'emplacement de tes cours, une IA si tu veux, la connexion, puis les cours à suivre."));
         }
 
@@ -955,23 +1017,28 @@ namespace MoodleBridge
 
         UIElement Folders()
         {
-            var choices = model.FolderChoices.ToList();
-            if (model.OtherFolder != null && !choices.Any(c => c[0] == model.OtherFolder)) choices.Add(new[] { model.OtherFolder, "Dossier choisi" });
-            var cards = choices.Select(c => (UIElement)Choice(model.EnvPath == c[0], Short(c[0]), c[1], true, null, () => model.SetFolder(c[0]))).ToList();
-            cards.Add(Ui.Button("Autre dossier…", Glyph.Folder, PickFolder));
-
+            if (vault.Text != model.VaultName) vault.Text = model.VaultName;
+            Node existing = model.Existing, around = model.Around, taken = model.Taken;
             UIElement notice = null;
-            if (model.Foreign)
-            {
-                var accept = new CheckBox { Content = "Utiliser ce dossier quand même", IsChecked = model.ForeignAccepted };
-                AutomationProperties.SetName(accept, "Utiliser ce dossier quand même");
-                Ui.OnToggle(accept, on => { model.ForeignAccepted = on; Footer(); });
-                notice = Ui.Notice(Glyph.Warning, "Orange", "Ce dossier contient une installation faite sur un autre ordinateur, sans doute partagée par OneDrive ou iCloud. "
-                                   + "Deux ordinateurs qui synchronisent le même dossier se gênent : chacun réécrirait les réglages et les notes de l'autre. "
-                                   + "Choisis plutôt un dossier propre à ce PC.", accept);
-            }
-            else if (model.HasInstall)
+            if (existing != null && existing["mine"].Bool)
                 notice = Ui.Notice(Glyph.Info, "Blue", "Une installation existe déjà dans ce dossier : elle sera mise à jour, avec ses cours et ses réglages.");
+            else if (existing != null)
+                notice = Ui.Notice(Glyph.Info, "Blue", "Ce PC reprendra les cours, les dossiers, les règles et les corrections de l'autre ordinateur, sans retélécharger ce qui est déjà là. "
+                                                       + "Chacun garde ses réglages et son suivi : les deux peuvent continuer à synchroniser.");
+            else if (around != null)
+                notice = Ui.Notice(Glyph.Warning, "Orange", "Ce dossier est dans " + Short(around["path"].Str) + ", que Moodle Bridge range déjà : tes cours y seraient en double.",
+                                   Ui.Button("Choisir " + Path.GetFileName(around["path"].Str), Glyph.Folder, () => model.PickFolder(around["path"].Str)));
+            else if (taken != null)
+                notice = Ui.Notice(Glyph.Warning, "Orange", "Ce dossier sert déjà à " + SetupModel.Address(taken["site"].Str) + ". Choisis-en un autre, sauf si ton Moodle a seulement changé d'adresse.");
+            var cards = new List<UIElement>();
+            foreach (string[] choice in model.FolderChoices)
+            {
+                string path = choice[0];
+                bool selected = string.Equals(model.EnvPath, path, StringComparison.OrdinalIgnoreCase);
+                cards.Add(Choice(selected, Short(path), choice[1], true, null, () => model.PickFolder(path)));
+                if (selected && notice != null) cards.Add(notice);
+            }
+            cards.Add(Ui.Button("Autre dossier…", Glyph.Folder, PickFolder));
             string warning = model.FolderWarning;
 
             var extra = new List<UIElement>();
@@ -981,7 +1048,7 @@ namespace MoodleBridge
                 extra.Add(Small("Obsidian n'est pas installé : ces notes Markdown restent lisibles dans n'importe quel éditeur."));
             return Ui.V(16,
                 Title("Où ranger tes cours ?", "Un sous-dossier par cours, créé au premier passage. Les fichiers déjà présents ne sont jamais écrasés."),
-                Ui.V(8, cards.ToArray()), notice, warning == null ? null : Ui.Notice(Glyph.Info, "Orange", warning),
+                Ui.V(8, cards.ToArray()), warning == null ? null : Ui.Notice(Glyph.Info, "Orange", warning),
                 Toggle("Notes Obsidian", "Une page d'accueil, une note par matière, les devoirs, les échéances et les annonces, régénérées à chaque passage, sans IA.",
                        model.VaultOn, on => model.VaultOn = on, extra.ToArray()));
         }
@@ -991,8 +1058,7 @@ namespace MoodleBridge
             var window = Window.GetWindow(this);
             string path = FolderDialog.Pick(window == null ? IntPtr.Zero : new WindowInteropHelper(window).Handle, "Dossier où ranger tes cours (un sous-dossier par cours)");
             if (path == null) return;
-            model.OtherFolder = path;
-            model.SetFolder(path);
+            model.OpenFolder(path);
         }
 
         UIElement AiPage()

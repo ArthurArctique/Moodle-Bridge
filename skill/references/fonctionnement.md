@@ -6,7 +6,7 @@ Le pont est **en lecture seule côté Moodle** : il ne rend aucun devoir, ne pos
 
 ## Fichiers d'une installation
 
-`<env>` est le dossier des cours.
+`<env>` est le dossier des cours. Si un autre ordinateur le range aussi, `.moodle-bridge` s'appelle `.moodle-bridge-<ordinateur>` pour le deuxième : voir [Plusieurs ordinateurs](#plusieurs-ordinateurs).
 
 | Fichier | Rôle |
 |---|---|
@@ -39,6 +39,14 @@ La tâche planifiée passe toutes les `schedule.interval_minutes`. Un passage ma
 
 **Règle de rattrapage pour les agents** : au début d'une tâche qui touche aux cours, aux documents ou aux échéances, lancer `status --json`. Si `late` est vrai, lancer `sync` tout de suite et l'annoncer en une ligne. Ne pas le refaire dans la même conversation.
 
+## Plusieurs ordinateurs
+
+Un `<env>` placé dans OneDrive, iCloud ou un autre service en ligne peut servir à plusieurs ordinateurs. Les documents sont communs. Chacun garde ses réglages, son suivi et ses textes, dans `.moodle-bridge` pour le premier et `.moodle-bridge-<ordinateur>` pour les suivants, ainsi que son dossier de notes, son jeton et son IA. Le nouveau venu part des réglages et du suivi de l'autre : rien n'est téléchargé ni classé deux fois. Ce que l'un range ensuite, l'autre le retrouve par son empreinte.
+
+- `computer`, dans `config.json`, dit à quel ordinateur appartiennent des réglages. Ne lance aucune commande sur ceux d'un autre et ne les modifie pas : son suivi serait écrit par deux ordinateurs.
+- Une règle ou une correction (`overrides`) ajoutée sur l'un ne passe pas sur l'autre.
+- `find-env [dossier] [--site URL] [--json]` liste les dossiers déjà rangés ; avec un dossier, dit s'il l'est, lui ou l'un de ses parents.
+
 ## Rangement
 
 Le détail est dans `classement.md`. L'ordre des règles :
@@ -57,7 +65,7 @@ Garanties :
 - vidéos et fichiers trop lourds seulement listés ;
 - pages web Moodle jamais téléchargées comme fichiers ;
 - un fichier déplacé à la main est retrouvé par son empreinte ;
-- un fichier supprimé à la main n'est jamais retéléchargé.
+- un fichier supprimé à la main n'est jamais retéléchargé ; s'il revient, il est de nouveau suivi.
 
 **Classer un fichier en attente** : le déplacer dans le bon dossier, puis lancer `sync`. Pour que les versions futures suivent la même règle, ajouter une entrée `overrides`.
 
@@ -187,6 +195,7 @@ Toute clé absente prend la valeur par défaut de `scripts/mb/config.py`.
   "version": 1,
   "site": "https://moodle.exemple.fr",
   "keychain_service": "moodle-bridge:moodle.exemple.fr",
+  "computer": {"id": "0f1e2d3c4b5a", "name": "PC-CAMILLE"},
   "env_root": "..",
   "default_mode": "mirror",
   "add_new_courses": true,

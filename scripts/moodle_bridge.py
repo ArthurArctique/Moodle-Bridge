@@ -7,6 +7,7 @@ Exemples :
   moodle_bridge.py init [--answers réponses.json | --probe]
   moodle_bridge.py find-site université de Rennes [--json]
   moodle_bridge.py check-site --site https://moodle.exemple.fr [--json]
+  moodle_bridge.py find-env [dossier] [--json]
   moodle_bridge.py token  --config <env>/.moodle-bridge/config.json [--method password|browser|key]
   moodle_bridge.py sync   --config <env>/.moodle-bridge/config.json [--dry-run]
   moodle_bridge.py status --config <env>/.moodle-bridge/config.json [--json]
@@ -31,8 +32,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from mb import (api, classify, config, courses, credentials, index, schedule, sites, summaries,  # noqa: E402
-                sync, system, texts, util, vault, wizard)
+from mb import (api, classify, config, courses, credentials, environments, index, schedule, sites,  # noqa: E402
+                summaries, sync, system, texts, util, vault, wizard)
 
 
 def _optional(name):
@@ -101,6 +102,26 @@ def cmd_find_site(args):
         if not found:
             print(f"Aucun établissement trouvé pour « {name} » : il faut l'adresse de son Moodle.")
     return 0 if found else 1
+
+
+def cmd_find_env(args):
+    """Environnements déjà rangés par Moodle Bridge : autour du dossier donné, sinon partout où ils peuvent être."""
+    if args.folder:
+        around = environments.around(args.folder)
+        found = [around] if around else []
+    else:
+        found = environments.search(args.site)
+    if args.json:
+        answer = {"environments": found}
+        if args.folder:
+            answer["vault"] = environments.notes_dir(Path(args.folder).expanduser().absolute())
+        print(json.dumps(answer, ensure_ascii=False, indent=2))
+        return 0
+    for env in found:
+        print(f"{env['path']} : {env['site']}, {environments.describe(env)}")
+    if not found:
+        print("Aucun environnement trouvé : l'installation en créera un nouveau.")
+    return 0
 
 
 def cmd_check_site(args):
@@ -404,11 +425,10 @@ def publish(cfg):
     texts.write_files(cfg, state)
     if snapshot:
         snapshot.write(cfg, state)
-    if ai:
-        try:
-            ai.remember(cfg)  # pour que les lanceurs Choisir-IA trouvent l'installation
-        except OSError:
-            pass
+    try:
+        environments.remember(cfg)  # pour que les lanceurs Choisir-IA trouvent l'installation
+    except OSError:
+        pass
 
 
 def describe_http_error(exc):
@@ -806,7 +826,7 @@ def cmd_ai(args):
             return ai_tool(args, None)
         path = Path(args.config) if args.config else (ai.choose_config() if args.action == "choose" else None)
         if path is None:
-            found = ai.known_configs()
+            found = environments.known_configs()
             if len(found) != 1:
                 sys.exit("Indiquer l'installation : --config <dossier des cours>/.moodle-bridge/config.json")
             path = found[0]
@@ -904,6 +924,12 @@ def main(argv=None):
     p.add_argument("name", nargs="+")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_find_site)
+    p = sub.add_parser("find-env", help="trouver les dossiers de cours que Moodle Bridge range déjà, ici ou depuis un autre "
+                                        "ordinateur (OneDrive, iCloud…)")
+    p.add_argument("folder", nargs="?", help="ne regarder que ce dossier et ceux qui le contiennent")
+    p.add_argument("--site", help="seulement ceux de ce Moodle")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_find_env)
     p = sub.add_parser("check-site", help="vérifier qu'un Moodle expose l'API de l'appli mobile")
     p.add_argument("--site", required=True)
     p.add_argument("--json", action="store_true")

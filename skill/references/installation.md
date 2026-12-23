@@ -7,7 +7,7 @@ Pour l'agent qui accompagne une installation. Les étapes sont détaillées pour
 `install.py`, à la racine du dépôt, équivaut à `scripts/moodle_bridge.py init`. Il enchaîne les étapes suivantes :
 
 1. **Site** : l'utilisateur cherche son établissement par son nom, sa ville ou son sigle, ou colle l'adresse de n'importe quelle page de son Moodle. L'assistant vérifie que l'API de l'appli mobile est ouverte et repère le type de connexion.
-2. **Dossier des cours** : `~/Moodle` par défaut, ou un sous-dossier d'un coffre Obsidian existant.
+2. **Dossier des cours** : celui que Moodle Bridge range déjà pour ce Moodle, d'ici ou depuis un autre ordinateur (OneDrive, iCloud…), sinon un nouvel environnement, `~/Moodle`, ou un sous-dossier d'un coffre Obsidian existant. Sur Mac, la recherche ne part qu'à la demande : macOS fait autoriser chaque emplacement.
 3. **Coffre Obsidian** : `Tableau de bord/` dans le dossier des cours par défaut. Si Obsidian est installé et que le dossier des cours n'est dans aucun coffre, l'assistant y crée `.obsidian` pour qu'Obsidian l'ouvre comme coffre. Les textes vont dans `.moodle-bridge/textes/`.
 4. **IA** (éditions `main` et `cli-ia`) : aucune, avec un compte (Claude Code, Codex, Gemini), locale (Ollama, LM Studio, Strata, avec le modèle et son raisonnement) ou une autre commande. L'assistant ne propose que les outils présents sur la machine ; `ai install --engine E` en installe un.
 5. **Fréquence** : 120 min par défaut, 15 min au minimum.
@@ -15,7 +15,7 @@ Pour l'agent qui accompagne une installation. Les étapes sont détaillées pour
 7. **Cours** : tous les cours où l'utilisateur est inscrit, chacun dans un dossier tiré de son nom court. L'utilisateur peut en exclure.
 8. **Première synchronisation**, **tâche planifiée**, puis selon l'édition l'**application** (macOS, Windows) et le **skill**.
 
-Relancer l'assistant sur un dossier déjà installé met l'installation à jour : les cours et réglages existants sont conservés, les nouveaux cours ajoutés.
+Relancer l'assistant sur un dossier déjà installé met l'installation à jour : les cours et réglages existants sont conservés, les nouveaux cours ajoutés. Sur un dossier qu'un autre ordinateur range, il crée les réglages de celui-ci à partir des siens (`references/fonctionnement.md`, « Plusieurs ordinateurs »).
 
 ## Mode non interactif (`init --answers`)
 
@@ -24,9 +24,9 @@ Utile quand c'est l'agent qui pose les questions. Les réponses sont passées en
 | Clé | Valeur | Défaut |
 |---|---|---|
 | `site` | adresse du Moodle (obligatoire) ; `find-site <nom> --json` donne celle d'un établissement, ou rien s'il n'est pas dans la liste | — |
-| `env` | dossier des cours | `~/Moodle` |
+| `env` | dossier des cours ; `find-env --site <adresse> --json` donne ceux qui sont déjà rangés | celui de cet ordinateur pour ce Moodle, sinon `~/Moodle` |
 | `reuse` | mettre à jour une installation existante dans `env` | `true` |
-| `vault` | dossier des notes Obsidian générées, relatif à `env` (`null` ou `"aucun"` : pas de coffre) | `Tableau de bord` |
+| `vault` | dossier des notes Obsidian générées, relatif à `env` (`null` ou `"aucun"` : pas de coffre) ; le nom de l'ordinateur y est ajouté si un autre y écrit déjà | `Tableau de bord`, dans le coffre Obsidian que contient `env` s'il y en a un |
 | `index` | ancien tableau de bord en un fichier, relatif à `env` | `null` |
 | `texts_dir` | dossier des textes, relatif à `env` | `.moodle-bridge/textes` |
 | `engine` | `none`, `claude-cli`, `codex-cli`, `gemini-cli`, `ollama`, `lmstudio`, `strata`, `command` | la première commande trouvée, sinon `none` |

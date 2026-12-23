@@ -21,7 +21,7 @@ Le pont est **en lecture seule côté Moodle**. Il ne rend aucun devoir, ne post
 | Ancien tableau de bord en un fichier | `{{INDEX}}` | oui | jamais : il est réécrit à chaque passage |
 <!-- endif -->
 | Textes de Moodle (annonces, consignes, MCC) | `{{TEXTS}}` | oui | jamais : ils sont réécrits |
-| Réglages | `{{CONFIG_PATH}}` | oui | oui, avec l'accord de l'utilisateur (voir plus bas) |
+| Réglages | `{{CONFIG_PATH}}` | oui | oui, avec l'accord de l'utilisateur (voir plus bas) ; un dossier `.moodle-bridge…` voisin est celui d'un autre ordinateur : n'y touche jamais |
 | État (fichiers, textes, échéances) | `{{STATE}}` | oui (JSON) | jamais |
 | Journal du pont | `{{LOG}}` | oui | non |
 | Journal de la tâche planifiée ({{SCHEDULER}}) | `{{SCHEDULE_LOG}}` | oui | non |
@@ -32,7 +32,7 @@ Pour répondre à « qu'ai-je à rendre ? », « quoi de neuf ? », « que dit l
 
 ## Commandes
 
-`{{CLI}}` désigne le script ; toutes les commandes sauf `init`, `find-site` et `check-site` prennent `--config {{CONFIG}}`.
+`{{CLI}}` désigne le script ; toutes les commandes sauf `init`, `find-site`, `find-env` et `check-site` prennent `--config {{CONFIG}}`.
 
 ```
 {{CLI}} status   --config {{CONFIG}} [--json] [--check-token]

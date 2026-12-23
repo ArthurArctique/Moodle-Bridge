@@ -25,7 +25,36 @@ struct Probe: Decodable {
     let vaults: [String]
     let engines: [AiEngine]
     let installs: [String]
+    let environments: [KnownFolder]
     let sites: SiteDirectory
+}
+
+/// Dossier de cours que Moodle Bridge range déjà, depuis ce Mac ou depuis un autre ordinateur.
+struct KnownFolder: Decodable {
+    let path: String
+    let site: String?
+    let mine: Bool
+    let courses: Int?
+    let lastSync: Double
+    let vault: String?
+
+    var summary: String {
+        let day = "synchronisé le \(Self.day.string(from: Date(timeIntervalSince1970: lastSync)))"
+        return mine ? "Environnement de ce Mac, \(day)"
+            : "Environnement existant : \(courses ?? 0) cours, \(day) par un autre ordinateur"
+    }
+
+    private static let day: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "fr_FR")
+        formatter.dateFormat = "d MMMM"
+        return formatter
+    }()
+}
+
+struct FoundFolders: Decodable {
+    let environments: [KnownFolder]
+    let vault: String?
 }
 
 struct SiteInfo: Decodable {
@@ -331,10 +360,15 @@ final class SetupModel: ObservableObject {
     @Published private(set) var site: SiteInfo?
     private var siteCheckedFor: String?
     // Dossiers
-    @Published var envPath = NSString(string: "~/Moodle").expandingTildeInPath
-    @Published var otherFolder: String?
+    private static let notes = "Tableau de bord"
+    @Published private(set) var envPath = NSString(string: "~/Moodle").expandingTildeInPath
+    @Published private(set) var known: [KnownFolder] = []  // déjà rangés par Moodle Bridge
+    @Published private(set) var searched = false
     @Published var vaultOn = true
-    @Published var vaultName = "Tableau de bord"
+    @Published var vaultName = SetupModel.notes
+    private var otherFolder: String?
+    private var otherNotes: String?   // dossier de notes que le pont conseille dans otherFolder
+    private var folderChosen = false  // choix fait par l'utilisateur
     // IA
     @Published private(set) var engine = "none"
     @Published private(set) var model: String?
@@ -430,7 +464,12 @@ final class SetupModel: ObservableObject {
         switch step {
         case .welcome: step = .site
         case .site:
-            if siteVerified { step = .folders } else { Task { await checkSite() } }
+            if siteVerified {
+                if !folderChosen { setFolder(folderChoices[0].path) }
+                step = .folders
+            } else {
+                Task { await checkSite() }
+            }
         case .folders:
             step = .ai
             glance()
@@ -457,7 +496,12 @@ final class SetupModel: ObservableObject {
 
     // MARK: Bienvenue
 
-    var installs: [String] { probe?.installs ?? [] }
+    /// Dossiers que ce Mac synchronise déjà.
+    var installs: [String] {
+        (probe?.installs ?? []).map {
+            Self.abbreviate((($0 as NSString).deletingLastPathComponent as NSString).deletingLastPathComponent)
+        }
+    }
 
     func checkPrerequisites() async {
         busy = "Vérifications…"
@@ -475,6 +519,7 @@ final class SetupModel: ObservableObject {
             let probe = try await cli.call(Probe.self, ["init", "--probe"])
             adopt(probe)
             envPath = probe.defaultEnv
+            known = probe.environments
         } catch {
             self.error = error.localizedDescription
         }
@@ -531,15 +576,89 @@ final class SetupModel: ObservableObject {
 
     // MARK: Dossiers
 
-    /// Dossiers proposés : ~/Moodle, puis un sous-dossier des coffres Obsidian existants.
+    static func address(_ site: String?) -> String {
+        (site ?? "").lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
+            .replacingOccurrences(of: #"^(https?://)?(www\.)?"#, with: "", options: .regularExpression)
+    }
+
+    /// Environnements du Moodle choisi : celui de ce Mac d'abord, puis ceux d'autres ordinateurs.
+    private var current: [KnownFolder] { known.filter { site != nil && Self.address($0.site) == Self.address(site?.site) } }
+
+    /// Ce que le dossier choisi est déjà : un environnement de ce Moodle, l'intérieur de l'un d'eux, ou le dossier d'un
+    /// autre Moodle.
+    var existing: KnownFolder? { current.first { $0.path == envPath } }
+    var around: KnownFolder? { existing == nil ? current.first { envPath.hasPrefix($0.path + "/") } : nil }
+    var taken: KnownFolder? { existing == nil ? known.first { $0.path == envPath } : nil }
+
+    var noneFound: Bool { searched && !current.contains(where: { !$0.mine }) }
+
+    /// Dossiers proposés : ceux qui sont déjà rangés, sinon un nouveau, puis un sous-dossier des coffres Obsidian.
     var folderChoices: [(path: String, title: String, detail: String)] {
-        let home = NSString(string: probe?.defaultEnv ?? envPath)
-        var choices = [(home as String, Self.abbreviate(home as String), "Nouveau dossier, utilisable comme coffre Obsidian")]
+        var choices: [(path: String, detail: String)] = current.map { (path: $0.path, detail: $0.summary) }
+        choices.append((path: probe?.defaultEnv ?? envPath, detail: "Nouvel environnement Obsidian, créé pour tes cours"))
         for vault in (probe?.vaults ?? []).prefix(3) {
             let path = (vault as NSString).appendingPathComponent("Moodle")
-            choices.append((path, Self.abbreviate(path), "Dans ton coffre Obsidian « \((vault as NSString).lastPathComponent) »"))
+            // Dans un environnement déjà rangé, les cours seraient en double
+            guard !current.contains(where: { path == $0.path || path.hasPrefix($0.path + "/") }) else { continue }
+            choices.append((path: path, detail: "Dans ton coffre Obsidian « \((vault as NSString).lastPathComponent) »"))
         }
-        return choices
+        if let otherFolder, !choices.contains(where: { $0.path == otherFolder }) {
+            choices.append((path: otherFolder, detail: "Dossier choisi"))
+        }
+        return choices.map { (path: $0.path, title: Self.abbreviate($0.path), detail: $0.detail) }
+    }
+
+    /// Retient un dossier, avec les notes Obsidian qu'il a déjà ou que le pont y conseille.
+    private func setFolder(_ path: String) {
+        envPath = path
+        if let existing {
+            if existing.mine { vaultOn = existing.vault != nil }
+            vaultName = existing.vault ?? Self.notes
+        } else {
+            vaultName = (path == otherFolder ? otherNotes : nil) ?? Self.notes
+        }
+    }
+
+    private func learn(_ found: [KnownFolder]) {
+        known += found.filter { folder in !known.contains(where: { $0.path == folder.path }) }
+    }
+
+    func pickFolder(_ path: String) {
+        folderChosen = true
+        setFolder(path)
+    }
+
+    /// Les dossiers qu'un autre ordinateur range dans iCloud, OneDrive… macOS demande une autorisation pour chacun de ces
+    /// emplacements : la recherche ne part que d'un clic.
+    func searchFolders() async {
+        busy = "Recherche dans iCloud, OneDrive, Documents…"
+        error = nil
+        defer { busy = nil }
+        do {
+            learn(try await cli.call(FoundFolders.self, ["find-env", "--json"]).environments)
+            searched = true
+            if let found = current.first(where: { !$0.mine }) { pickFolder(found.path) }
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    /// Un dossier choisi à la main : le pont dit s'il est déjà rangé, seul ou dans un dossier plus grand.
+    private func openFolder(_ path: String) async {
+        otherFolder = path
+        otherNotes = nil
+        pickFolder(path)
+        busy = "Lecture du dossier…"
+        error = nil
+        defer { busy = nil }
+        do {
+            let found = try await cli.call(FoundFolders.self, ["find-env", path, "--json"])
+            learn(found.environments)
+            otherNotes = found.vault
+            setFolder(envPath)
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 
     func chooseFolder() {
@@ -550,10 +669,7 @@ final class SetupModel: ObservableObject {
         panel.prompt = "Choisir"
         panel.message = "Dossier où ranger tes cours (un sous-dossier par cours)"
         NSApp.activate(ignoringOtherApps: true)
-        if panel.runModal() == .OK, let url = panel.url {
-            otherFolder = url.path
-            envPath = url.path
-        }
+        if panel.runModal() == .OK, let url = panel.url { Task { await openFolder(url.path) } }
     }
 
     /// Documents, Bureau, iCloud et OneDrive : macOS y refuse l'accès à une tâche en arrière-plan sans autorisation.
@@ -562,12 +678,8 @@ final class SetupModel: ObservableObject {
         let guarded = ["Documents", "Desktop", "Library/Mobile Documents", "Library/CloudStorage"].map { "\(home)/\($0)" }
         guard guarded.contains(where: { envPath == $0 || envPath.hasPrefix($0 + "/") }) else { return nil }
         return "macOS protège ce dossier : la synchronisation automatique, qui tourne en arrière-plan, risque d'y être "
-            + "refusée. Préfère ~/Moodle, ou autorise ensuite python3 dans Réglages Système › Confidentialité et "
-            + "sécurité › Accès complet au disque."
-    }
-
-    var folderHasInstall: Bool {
-        FileManager.default.fileExists(atPath: (envPath as NSString).appendingPathComponent(".moodle-bridge/config.json"))
+            + "refusée. \(existing == nil ? "Préfère ~/Moodle, ou autorise" : "Autorise") ensuite python3 dans Réglages "
+            + "Système › Confidentialité et sécurité › Accès complet au disque."
     }
 
     static func abbreviate(_ path: String) -> String { (path as NSString).abbreviatingWithTildeInPath }
@@ -846,9 +958,9 @@ final class SetupModel: ObservableObject {
 
     var intervalLabel: String { Self.intervals.first { $0.minutes == interval }?.label ?? "\(interval) min" }
 
-    /// Coffre Obsidian où se trouvent les notes, si le dossier des cours est dans un coffre existant.
+    /// Coffre Obsidian existant où se trouvent les notes.
     var enclosingVault: String? {
-        (probe?.vaults ?? []).first { envPath.hasPrefix($0 + "/") }
+        (probe?.vaults ?? []).first { (vaultPath ?? envPath).hasPrefix($0 + "/") }
     }
 }
 
@@ -1286,7 +1398,7 @@ struct WelcomeStep: View {
             }
             if !model.installs.isEmpty {
                 Notice(symbol: "info.circle", tint: .blue,
-                       text: "Moodle Bridge est déjà installé sur ce Mac (\(model.installs.map { SetupModel.abbreviate(($0 as NSString).deletingLastPathComponent.replacingOccurrences(of: "/.moodle-bridge", with: "")) }.joined(separator: ", "))). "
+                       text: "Moodle Bridge est déjà installé sur ce Mac (\(model.installs.joined(separator: ", "))). "
                         + "Continuer ajoute un autre Moodle, ou met à jour l'installation du même dossier.")
             }
             Text("Compte cinq minutes : ton Moodle, l'emplacement de tes cours, une IA si tu veux, la connexion, puis les "
@@ -1364,23 +1476,24 @@ struct FoldersStep: View {
             VStack(spacing: 8) {
                 ForEach(model.folderChoices, id: \.path) { choice in
                     ChoiceCard(selected: model.envPath == choice.path, title: choice.title, detail: choice.detail) {
-                        model.envPath = choice.path
+                        model.pickFolder(choice.path)
+                    }
+                    if model.envPath == choice.path { about }
+                }
+                HStack(spacing: 8) {
+                    Button("Autre dossier…") { model.chooseFolder() }
+                    if !model.searched {
+                        Button("Chercher celui d'un autre ordinateur…") { Task { await model.searchFolders() } }
+                            .help("Dans iCloud, OneDrive, Documents… macOS peut te demander l'autorisation d'y lire.")
+                    } else if model.noneFound {
+                        Text("Aucun autre environnement trouvé.").font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                if let other = model.otherFolder {
-                    ChoiceCard(selected: model.envPath == other, title: SetupModel.abbreviate(other), detail: "Dossier choisi") {
-                        model.envPath = other
-                    }
-                }
-                Button("Autre dossier…") { model.chooseFolder() }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                .disabled(model.busy != nil)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let warning = model.folderWarning {
                 Notice(symbol: "lock.shield", tint: .orange, text: warning)
-            }
-            if model.folderHasInstall {
-                Notice(symbol: "info.circle", tint: .blue,
-                       text: "Une installation existe déjà dans ce dossier : elle sera mise à jour, avec ses cours et ses réglages.")
             }
             OptionToggle(title: "Notes Obsidian",
                          detail: "Une page d'accueil, une note par matière, les devoirs, les échéances et les annonces, "
@@ -1402,6 +1515,28 @@ struct FoldersStep: View {
                         .padding(.top, 2)
                 }
             }
+        }
+    }
+
+    /// Ce que le dossier choisi est déjà, juste sous sa carte.
+    @ViewBuilder private var about: some View {
+        if let existing = model.existing {
+            Notice(symbol: "info.circle", tint: .blue,
+                   text: existing.mine
+                    ? "Une installation existe déjà dans ce dossier : elle sera mise à jour, avec ses cours et ses réglages."
+                    : "Ce Mac reprendra les cours, les dossiers, les règles et les corrections de l'autre ordinateur, sans "
+                        + "retélécharger ce qui est déjà là. Chacun garde ses réglages et son suivi : les deux peuvent "
+                        + "continuer à synchroniser.")
+        } else if let around = model.around {
+            Notice(symbol: "exclamationmark.triangle", tint: .orange,
+                   text: "Ce dossier est dans \(SetupModel.abbreviate(around.path)), que Moodle Bridge range déjà : tes cours y "
+                    + "seraient en double.") {
+                Button("Choisir \((around.path as NSString).lastPathComponent)") { model.pickFolder(around.path) }
+            }
+        } else if let taken = model.taken {
+            Notice(symbol: "exclamationmark.triangle", tint: .orange,
+                   text: "Ce dossier sert déjà à \(SetupModel.address(taken.site)). Choisis-en un autre, sauf si ton Moodle a "
+                    + "seulement changé d'adresse.")
         }
     }
 }

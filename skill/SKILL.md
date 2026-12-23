@@ -16,6 +16,8 @@ Cherche un fichier `.moodle-bridge/config.json`, sans lire de jeton :
 - dans le dossier de travail courant ;
 - dans les dossiers que l'utilisateur t'indique.
 
+Un autre de ses ordinateurs peut déjà ranger ses cours dans OneDrive ou iCloud : ses réglages sont alors dans ce dossier. Ne lance aucune commande sur eux, l'étape 5 crée ceux de cet ordinateur.
+
 Cherche aussi un clone du dépôt, reconnaissable à `scripts/moodle_bridge.py` et `install.py`. Si les deux existent, passe directement à l'étape 6.
 
 ## 2. Comprendre ce que veut l'utilisateur
@@ -52,7 +54,7 @@ Propose un dossier stable (par exemple `~/Moodle-Bridge`), puis, après accord :
 git clone --branch <édition> https://github.com/ArthurArctique/Moodle-Bridge.git ~/Moodle-Bridge
 ```
 
-Le dossier du pont n'est pas celui des cours : l'assistant demande où ranger les cours, et propose `~/Moodle` par défaut.
+Le dossier du pont n'est pas celui des cours : l'assistant demande où ranger les cours. Il propose d'abord un dossier déjà rangé, sinon `~/Moodle`.
 
 ## 5. Lancer l'assistant
 
@@ -61,7 +63,7 @@ Deux façons de faire. Recommande la première.
 **A. L'utilisateur lance l'assistant dans son terminal** : `python3 install.py` (Windows : `py install.py`) à la racine du dépôt. L'assistant pose les questions et fait la première connexion à Moodle. Il lance ensuite la première synchronisation, puis propose la tâche planifiée, l'application et le skill.
 
 **B. Tu pilotes l'assistant** :
-1. Pose les questions dans la conversation. La liste des réponses et leurs valeurs par défaut est dans `references/installation.md`. Pour le Moodle, demande le nom de l'établissement : `find-site <nom>` donne son adresse, `check-site --site <adresse>` vérifie que le pont peut s'y connecter.
+1. Pose les questions dans la conversation. La liste des réponses et leurs valeurs par défaut est dans `references/installation.md`. Pour le Moodle, demande le nom de l'établissement : `find-site <nom>` donne son adresse, `check-site --site <adresse>` vérifie que le pont peut s'y connecter. Pour le dossier, `find-env --site <adresse>` liste ceux que Moodle Bridge range déjà, d'ici ou depuis un autre ordinateur : propose celui qu'il trouve, sinon un nouveau (`~/Moodle`). Sur Mac, préviens l'utilisateur avant de la lancer : macOS peut lui demander l'autorisation de lire iCloud, OneDrive ou Documents.
 2. Écris les réponses dans un fichier JSON temporaire, puis lance `python3 -I scripts/moodle_bridge.py init --answers <fichier>`. La tâche planifiée et l'application sont des configurations persistantes : n'y réponds « oui » qu'avec l'accord explicite de l'utilisateur.
 3. Le premier passage s'arrête avec `"pending": ["token"]` : la connexion à Moodle revient à l'utilisateur. Donne-lui la commande `token` affichée, à lancer **dans son propre terminal**. Il y saisit son mot de passe, ou suit la connexion par le navigateur.
 4. Relance ensuite la même commande `init --answers` : elle reprend l'installation existante, ajoute les cours, synchronise et planifie.

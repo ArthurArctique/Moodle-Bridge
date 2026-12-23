@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
-from . import FEATURES, __version__, api, config, courses, credentials, sites, system, util, vault
+from . import FEATURES, __version__, api, config, courses, credentials, environments, sites, system, util, vault
 
 try:
     from . import llm
@@ -35,7 +35,6 @@ DEFAULT_RULES = (
     "et ce qui ne relève d'aucune séance dans Ressources/."
 )
 DEFAULT_PATTERNS = [r"(CM|TD|TP)/\1\d{2}", "Ressources", "Projet", "Examens"]
-DEFAULT_VAULT = "Tableau de bord"
 NO_VAULT = ("aucun", "none", "non", "-")
 LOGIN_HINTS = {1: "password", 2: "browser", 3: "browser"}
 SITES_SHOWN = 8
@@ -108,28 +107,32 @@ def say(prompter, text=""):
 # ---------------------------------------------------------------- étapes réutilisables
 
 def default_env():
-    return Path.home() / "Moodle"
+    """Dossier proposé pour un nouvel environnement : le premier « Moodle » libre du dossier personnel."""
+    folder, number = Path.home() / "Moodle", 2
+    while environments.look(folder):
+        folder, number = Path.home() / f"Moodle {number}", number + 1
+    return folder
 
 
-def base_config(site, keychain_service, engine, index_path, texts_dir, interval, mode, vault_dir=None):
-    data = {
-        "version": 1,
+def base_config(site, keychain_service, engine, index_path, texts_dir, interval, mode, vault_dir=None, previous=None):
+    """Configuration : les réponses de l'utilisateur, sur ses réglages d'avant ou sur ceux d'une première installation."""
+    first = {"version": 1, "env_root": "..", "vault": {"title": "Moodle"}, "index": {"title": "Moodle"}}
+    answers = {
         "site": site,
+        "computer": {"id": system.computer_id(), "name": system.computer_name()},
         "keychain_service": keychain_service,
-        "env_root": "..",
-        "courses": {},
-        "add_new_courses": True,
-        "vault": {"dir": vault_dir, "title": "Moodle"},
-        "index": {"path": index_path, "title": "Moodle"},
+        "vault": {"dir": vault_dir},
+        "index": {"path": index_path},
         "texts": {"dir": texts_dir},
         "schedule": {"interval_minutes": int(interval)},
+        "default_mode": mode,
     }
     if "ai" in FEATURES:
-        data["classify"] = {"engine": engine.get("engine", "none"), "command": engine.get("command"),
-                            "model": engine.get("model"), "reasoning": engine.get("reasoning"), "rules": DEFAULT_RULES,
-                            "new_dir_patterns": DEFAULT_PATTERNS}
-    data["default_mode"] = mode
-    return data
+        first["classify"] = {"rules": DEFAULT_RULES, "new_dir_patterns": DEFAULT_PATTERNS}
+        answers["classify"] = {"engine": engine.get("engine", "none"), "command": engine.get("command"),
+                               "model": engine.get("model"), "reasoning": engine.get("reasoning")}
+    before = config.deep_merge(first, previous or {"courses": {}, "add_new_courses": True})
+    return config.deep_merge(before, answers)
 
 
 def token_service(site):
@@ -164,7 +167,7 @@ def probe():
             "default_env": str(default_env()), "obsidian": system.obsidian_installed(),
             "vaults": [str(v) for v in system.obsidian_vaults()], "sites": sites.for_app(),
             "engines": ai.engines() if ai and "ai" in FEATURES else [],
-            "installs": [str(path) for path in ai.known_configs()] if ai else []}
+            "installs": [str(path) for path in environments.known_configs()], "environments": environments.installed()}
 
 
 def write_config(path, data):
@@ -207,6 +210,46 @@ def pick_site(p, name):
     more = f" ({len(found)} trouvés, voici les premiers)" if len(found) > SITES_SHOWN else ""
     entry = p.choice(None, f"Lequel ?{more}", options + [(None, "Aucun de ceux-là")], found[0])
     return entry and entry["site"]
+
+
+# ---------------------------------------------------------------- dossier des cours
+
+def choose_env(p, site):
+    """Dossier des cours : un environnement déjà rangé, ici ou depuis un autre ordinateur, sinon un nouveau."""
+    here = [env for env in environments.installed() if environments.same_site(env["site"], site)]
+    if not p.interactive:
+        return Path(p.text("env", None, here[0]["path"] if here else str(default_env()))).expanduser().absolute()
+    # macOS demande une autorisation pour chaque dossier protégé : n'y chercher que si l'utilisateur le veut
+    searched = not system.IS_MAC
+    found = environments.search(site) if searched else here
+    while True:
+        new = default_env()
+        options = [(env["path"], f"{env['path']} ({environments.describe(env)})") for env in found]
+        options.append((str(new), f"{new} (nouvel environnement Obsidian)"))
+        for folder in (v / "Moodle" for v in system.obsidian_vaults()[:3]):
+            if not any(Path(env["path"]) in (folder, *folder.parents) for env in found):  # les cours y seraient en double
+                options.append((str(folder), f"{folder} (dans ton coffre Obsidian « {folder.parent.name} »)"))
+        if not searched:
+            options.append(("chercher", "Celui d'un autre ordinateur : le chercher dans iCloud, OneDrive, Documents…"))
+        env = str(new)
+        if len(options) == 1:
+            env = p.text("env", "Dossier où ranger tes cours, un nouvel environnement Obsidian", env)
+        else:
+            env = p.choice("env", "Où ranger tes cours ?", options + [("autre", "Autre dossier…")], options[0][0])
+        if env == "chercher":
+            found, searched = environments.search(site), True
+            if len(found) == len(here):
+                print("  → Aucun environnement trouvé.\n")
+            continue
+        if env == "autre":
+            env = p.text("env", "Dossier", str(new))
+        env = Path(env).expanduser().absolute()
+        around = environments.around(env)
+        if around and environments.same_site(around["site"], site) and Path(around["path"]) != env and p.yes(
+                None, f"Ce dossier est dans {around['path']}, que Moodle Bridge range déjà : tes cours y seraient en "
+                      "double. Utiliser plutôt celui-là ?", True):
+            env = Path(around["path"])
+        return env
 
 
 # ---------------------------------------------------------------- IA
@@ -282,43 +325,44 @@ def run(answers=None, actions=None, ask=input, ask_secret=getpass.getpass):
     say(p, f"  ✓ {public.get('sitename') or site} — connexion "
            f"{'par identifiant et mot de passe Moodle' if login == 1 else 'par le navigateur (authentification unique)'}\n")
 
-    # 2. Dossier de travail
-    vaults = system.obsidian_vaults()
-    options = [(str(default_env()), f"{default_env()} (nouveau dossier, à ouvrir comme coffre Obsidian)")]
-    options += [(str(v / "Moodle"), f"{v / 'Moodle'} (dans ton coffre Obsidian « {v.name} »)") for v in vaults[:3]]
-    if p.interactive and len(options) > 1:
-        env = p.choice("env", "Où ranger tes cours ?", options + [("autre", "Autre dossier…")], options[0][0])
-        if env == "autre":
-            env = p.text("env", "Dossier", str(default_env()))
-    else:
-        env = p.text("env", "Dossier où ranger tes cours", str(default_env()))
-    env = Path(env).expanduser().absolute()
-    config_path = env / ".moodle-bridge" / "config.json"
-    previous = None
+    # 2. Dossier de travail : celui d'un autre ordinateur se partage, chacun avec ses réglages et son suivi
+    env = choose_env(p, site)
+    config_path = environments.home(env)
+    folder, previous, other = config_path.parent.name, None, None
     if config_path.exists():
         previous = json.loads(config_path.read_text("utf-8"))
         if not p.yes("reuse", f"Une installation existe déjà dans {env}. La mettre à jour (cours et réglages "
                               "existants conservés) ?", True):
             raise Abort("installation existante laissée telle quelle")
+    else:
+        other = environments.other(env, site)
+        if other:
+            previous = environments.settings_from(other, folder)
+            say(p, f"  ✓ Un autre ordinateur range déjà {env}. Celui-ci reprend ses cours, ses dossiers, ses règles et ses "
+                   "corrections ; chacun garde ses réglages.\n")
 
     # 3. Coffre Obsidian : notes générées, sans IA, dans un sous-dossier du dossier des cours
     prev = previous or {}
     vault_dir = p.text("vault", "Dossier des notes Obsidian générées (accueil, une note par matière, devoirs, "
                                 "annonces…), dans le dossier des cours ; « aucun » pour s'en passer",
-                       (prev.get("vault") or {}).get("dir") or DEFAULT_VAULT)
+                       (prev.get("vault") or {}).get("dir") or environments.notes_dir(env))
     if not vault_dir or str(vault_dir).strip().lower() in NO_VAULT:
         vault_dir = None
+    else:
+        vault_dir = environments.free_notes(env, str(vault_dir))
     # Ancien tableau de bord en un seul fichier et textes des cours (lus par les agents) : sans question
     given = p.answers or {}
     index_path = given.get("index", (prev.get("index") or {}).get("path"))
-    texts_dir = given.get("texts_dir") or (prev.get("texts") or {}).get("dir") or ".moodle-bridge/textes"
+    texts_dir = given.get("texts_dir") or (prev.get("texts") or {}).get("dir") or f"{folder}/textes"
     if system.obsidian_installed():
         if vault_dir:
-            # Le dossier des cours devient le coffre : les liens vers les PDF s'ouvrent alors dans Obsidian
-            if vault.find_root(env) == env and not (env / ".obsidian").exists():
+            root = vault.find_root(env / vault_dir)
+            if not (root / ".obsidian").exists():
+                # Aucun coffre autour : le dossier des cours en devient un, et Obsidian ouvre les liens vers les PDF
+                root = env
                 (env / ".obsidian").mkdir(parents=True, exist_ok=True)
-            say(p, f"  ✓ Obsidian est installé : ouvre {vault.find_root(env)} comme coffre (« Ouvrir un dossier "
-                   f"comme coffre »), puis la note « {vault_dir}/{vault.HOME} ».\n")
+            say(p, f"  ✓ Obsidian est installé : ouvre {root} comme coffre (« Ouvrir un dossier comme coffre »), puis la "
+                   f"note « {(env / vault_dir / vault.HOME).relative_to(root).as_posix()} ».\n")
     else:
         say(p, "  ℹ Obsidian n'est pas installé : les notes Markdown seront créées quand même. Pour les lire "
                "confortablement, installe Obsidian (https://obsidian.md) ou ouvre le dossier dans VS Code.\n")
@@ -344,11 +388,9 @@ def run(answers=None, actions=None, ask=input, ask_secret=getpass.getpass):
 
     # 6. Configuration et connexion
     service = (previous or {}).get("keychain_service") or token_service(site)
-    data = base_config(site, service, engine, index_path, texts_dir, interval, mode, vault_dir)
-    if previous:
-        data = config.deep_merge(previous, {k: v for k, v in data.items() if k not in ("courses", "add_new_courses")})
-    write_config(config_path, data)
+    write_config(config_path, base_config(site, service, engine, index_path, texts_dir, interval, mode, vault_dir, previous))
     cfg = config.load(config_path)
+    environments.seed(cfg)
     say(p, f"  ✓ Configuration : {config_path}\n")
 
     who = check_token(cfg)

@@ -84,6 +84,20 @@ Le coffre contient `Accueil`, une note par matière (`Matières/`), une par devo
 | `texts.mcc_title`, `texts.mcc_content` | motifs français | repérage des modalités de contrôle, à adapter pour un Moodle dans une autre langue |
 | `texts.enabled` | `true` | `false` : ne conserver aucun texte |
 
+## Un même dossier sur plusieurs ordinateurs
+
+Un dossier de cours placé dans OneDrive, iCloud ou un autre service en ligne peut servir à plusieurs ordinateurs. Installe Moodle Bridge sur le deuxième : il trouve ce dossier et le propose en premier (sur Mac, après un clic sur « Chercher celui d'un autre ordinateur… »).
+
+Le deuxième reprend du premier les cours, les dossiers, les règles, les corrections et le suivi : rien n'est téléchargé ni classé une seconde fois. Ensuite :
+
+- **les documents sont communs** : ce que l'un range, l'autre le reconnaît à son empreinte ;
+- **les réglages sont séparés** : ceux du premier restent dans `.moodle-bridge/`, ceux des suivants vont dans `.moodle-bridge-<nom de l'ordinateur>/`, avec leur suivi et leurs textes. Une règle ajoutée sur l'un ne passe pas sur l'autre. La connexion à Moodle et l'IA se choisissent aussi sur chacun ;
+- **les notes Obsidian aussi** : le deuxième écrit les siennes dans « Tableau de bord (nom de l'ordinateur) » si « Tableau de bord » est déjà pris.
+
+Les deux peuvent synchroniser automatiquement. Un document tout juste paru peut arriver en double seulement si les deux passent au même moment, avant que le service en ligne ait transmis le fichier.
+
+`computer` note l'ordinateur auquel appartiennent des réglages : ne recopie pas un `config.json` d'un ordinateur à l'autre, passe par l'installation. `find-env` liste les dossiers déjà rangés, et `find-env <dossier>` dit si un dossier l'est.
+
 ## La synchronisation automatique
 
 | Clé | Défaut | Rôle |

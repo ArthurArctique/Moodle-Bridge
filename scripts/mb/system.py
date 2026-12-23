@@ -4,8 +4,11 @@ Le pont tourne sous macOS, Windows et Linux avec la seule bibliothèque standard
 d'ici échoue en silence quand l'outil du système manque (une notification perdue n'arrête jamais un passage).
 """
 
+import hashlib
 import json
 import os
+import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -59,6 +62,47 @@ def log_root():
     if IS_MAC:
         return Path.home() / "Library" / "Logs" / APP_DIR
     return data_root() / "logs"
+
+
+def computer_name():
+    """Nom de cet ordinateur, utilisable dans un nom de dossier."""
+    name = None
+    if IS_MAC:  # celui du réseau change d'un Wi-Fi à l'autre
+        proc = run_quiet(["/usr/sbin/scutil", "--get", "LocalHostName"])
+        name = proc.stdout.strip() if proc and proc.returncode == 0 else None
+    return re.sub(r"[^\w-]+", "-", name or platform.node().split(".")[0]).strip("-")[:40] or "ordinateur"
+
+
+def computer_id():
+    """Identifiant de cet ordinateur, haché : distingue ceux qui partagent un dossier, même s'ils portent le même nom."""
+    raw = None
+    if IS_WINDOWS:
+        import winreg
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography", 0,
+                                winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as key:
+                raw = winreg.QueryValueEx(key, "MachineGuid")[0]
+        except OSError:
+            pass
+    elif IS_MAC:
+        proc = run_quiet(["/usr/sbin/ioreg", "-rd1", "-c", "IOPlatformExpertDevice"])
+        match = proc and re.search(r'"IOPlatformUUID" = "([^"]+)"', proc.stdout or "")
+        raw = match and match[1]
+    else:
+        try:
+            raw = Path("/etc/machine-id").read_text("ascii").strip()
+        except (OSError, ValueError):
+            pass
+    return hashlib.sha1((raw or platform.node()).encode()).hexdigest()[:12]
+
+
+def local_drives():
+    """Lecteurs locaux de Windows (« D:\\ »…). Un lecteur réseau n'est pas proposé : absent, il ferait attendre."""
+    import ctypes
+    kernel32 = ctypes.windll.kernel32
+    present = kernel32.GetLogicalDrives()
+    drives = [f"{chr(65 + n)}:\\" for n in range(26) if present >> n & 1]
+    return [Path(drive) for drive in drives if kernel32.GetDriveTypeW(drive) == 3]  # DRIVE_FIXED
 
 
 def pid_alive(pid):

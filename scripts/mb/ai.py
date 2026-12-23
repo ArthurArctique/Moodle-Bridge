@@ -21,7 +21,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import config, llm, local, system, util
+from . import config, environments, llm, local, system, util
 
 locate = llm.locate
 LABELS = {"claude-cli": "Claude Code", "codex-cli": "Codex", "gemini-cli": "Gemini", **local.LABELS,
@@ -73,7 +73,6 @@ INSTALL = {
 }
 OLLAMA_LIBRARY = "https://ollama.com/library"
 OLLAMA_EXAMPLE = "qwen3.5:4b"  # petit modèle au raisonnement réglable, pour un ordinateur ordinaire (3 à 4 Go)
-REGISTRY = "installs.json"
 TEST_PROMPT = 'Réponds uniquement par cet objet JSON, sans rien autour : {"ok": true}'
 
 
@@ -404,41 +403,6 @@ def test(cfg):
             else f"Réponse inattendue : {answer.strip()[:200]}"}
 
 
-# ---------------------------------------------------------------- installations connues
-
-def registry_path():
-    return system.data_root() / REGISTRY
-
-
-def remember(cfg):
-    """Note l'emplacement de cette installation, pour que les lanceurs la trouvent sans --config."""
-    path = registry_path()
-    try:
-        known = json.loads(path.read_text("utf-8"))
-    except (OSError, ValueError):
-        known = []
-    if str(cfg.path) in known:
-        return
-    known = [p for p in known if Path(p).exists()] + [str(cfg.path)]
-    path.parent.mkdir(parents=True, exist_ok=True)
-    util.write_json_atomic(path, known)
-
-
-def known_configs():
-    try:
-        known = json.loads(registry_path().read_text("utf-8"))
-    except (OSError, ValueError):
-        known = []
-    default = Path.home() / "Moodle" / ".moodle-bridge" / "config.json"
-    paths = [Path(p) for p in known] + [default]
-    seen, found = set(), []
-    for path in paths:
-        if path.exists() and str(path) not in seen:
-            seen.add(str(path))
-            found.append(path)
-    return found
-
-
 # ---------------------------------------------------------------- questions pas à pas
 
 def _pick(ask, question, options, default):
@@ -460,14 +424,15 @@ def _yes(ask, question, default=True):
 
 
 def choose_config(ask=input):
-    found = known_configs()
+    found = environments.known_configs()
     if len(found) == 1:
         return found[0]
     if found:
         print("Plusieurs installations de Moodle Bridge :")
         return _pick(ask, "Laquelle régler ?", [(p, str(p.parent.parent)) for p in found], found[0])
     raw = ask("Dossier des cours (celui qui contient .moodle-bridge) : ").strip().strip('"')
-    path = Path(raw).expanduser() / ".moodle-bridge" / "config.json"
+    folder = Path(raw).expanduser()
+    path = environments.own(folder) or folder / environments.FOLDER / "config.json"
     if not path.exists():
         raise AiError(f"aucune installation dans {raw}")
     return path

@@ -23,7 +23,8 @@ C'est ce qu'il attend s'il te demande de l'installer, ou s'il t'ouvre dans ce d�
 ## Modifier le code du pont
 
 - `scripts/moodle_bridge.py` : la ligne de commande. `scripts/mb/` : les modules.
-- `menubar/` : l'application macOS (SwiftUI). `Setup.swift` : sa fenêtre d'installation et de reconnexion, qui pilote `init --probe`, `init --answers` (avec `until`) et `token --begin` / `--from-app`.
+- `scripts/mb/environments.py` : les dossiers déjà rangés, ici ou depuis un autre ordinateur, et leur partage. Des réglages ou un suivi ne sont jamais écrits par deux ordinateurs.
+- `menubar/` : l'application macOS (SwiftUI). `Setup.swift` : sa fenêtre d'installation et de reconnexion, qui pilote `init --probe`, `find-env`, `init --answers` (avec `until`) et `token --begin` / `--from-app`.
 - `windows/` : l'application Windows (C#, WPF), mêmes fonctions que celle de macOS. `scripts/mb/tray.py` la compile avec le compilateur C# livré avec Windows, limité à C# 5 : pas de `$"…"`, de `?.` ni de membres `=>`. Une fonction ajoutée à l'une des deux applications s'ajoute à l'autre.
 - `scripts/mb/etablissements.txt` : l'annuaire des Moodle, pour la recherche par nom de l'installation. `python3 tests/annuaire.py` en vérifie les adresses en ligne : après une modification, et à chaque rentrée. Les règles de recherche de `sites.py` sont reprises dans `windows/Sites.cs` et `menubar/Sites.swift`.
 - `skill/` : le guide d'installation et le modèle du skill installé.

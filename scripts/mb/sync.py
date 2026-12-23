@@ -278,10 +278,14 @@ def run(cfg, client, classifier=None, dry_run=False, log=print, summarizer=None)
             except ValueError:
                 pass
 
-    # Fichiers déplacés ou supprimés à la main depuis le dernier passage
+    # Fichiers déplacés ou supprimés à la main depuis le dernier passage. Un fichier absent peut revenir : OneDrive ou
+    # iCloud n'avaient pas encore apporté ce qu'un autre ordinateur a rangé
     for key, entry in items.items():
-        if entry.get("status") not in TRACKED or not entry.get("local_path"):
+        lost = entry.get("status") == "missing"
+        if not (lost or entry.get("status") in TRACKED) or not entry.get("local_path"):
             continue
+        if lost:
+            entry["status"] = entry.pop("status_before_loss", None) or "placed"
         if (cfg.env_root / entry["local_path"]).exists():
             continue
         conf = cfg.conf_for(entry)
@@ -298,9 +302,10 @@ def run(cfg, client, classifier=None, dry_run=False, log=print, summarizer=None)
         elif in_zotero:
             entry.update({"status": "in_zotero", "local_path": local.rel(in_zotero), "dest_dir": token})
             report["moved"].append(key)
-        else:
-            entry["status"] = "missing"  # supprimé localement : ne jamais le retélécharger
-            report["missing"].append(key)
+        else:  # supprimé localement : ne jamais le retélécharger
+            entry["status_before_loss"], entry["status"] = entry["status"], "missing"
+            if not lost:
+                report["missing"].append(key)
 
     # Ce qu'il faut récupérer
     todo = {}

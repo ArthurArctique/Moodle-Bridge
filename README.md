@@ -105,7 +105,7 @@ Sous Windows, lance `py install.py` à la place de `python3 install.py`.
 L'assistant pose quelques questions. Chacune a une valeur par défaut : Entrée la garde.
 
 1. **Ton établissement** : tape son nom, sa ville ou son sigle (« université de Rennes », « Lyon 2 »…), puis choisis-le dans la liste. S'il n'y est pas, colle l'adresse de n'importe quelle page de ton Moodle.
-2. **Où ranger tes cours** : `~/Moodle` par défaut, ou un dossier de ton coffre Obsidian s'il en trouve un.
+2. **Où ranger tes cours** : un nouvel environnement Obsidian, `~/Moodle`, ou un dossier de ton coffre s'il en trouve un. Si un autre de tes ordinateurs range déjà tes cours dans OneDrive ou iCloud, il propose ce dossier en premier : voir [Un même dossier sur plusieurs ordinateurs](docs/configuration.md#un-même-dossier-sur-plusieurs-ordinateurs).
 3. **Le coffre Obsidian** : le sous-dossier `Tableau de bord` de ton dossier de cours (« aucun » pour s'en passer).
 4. **Une IA** pour ranger les fichiers ambigus et résumer les annonces : facultatif, voir [IA](#ia-facultative).
 5. **La fréquence** de synchronisation : toutes les 2 h par défaut.
