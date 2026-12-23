@@ -2,7 +2,9 @@
 
 **Tes cours Moodle dans un dossier de ton ordinateur, à jour tout seul.**
 
-**Sur Mac et sur Windows** : [télécharger pour macOS](../../releases/latest/download/Moodle-Bridge-macOS.zip) · [télécharger pour Windows](../../releases/latest/download/Moodle-Bridge-Windows.exe) · [comment l'installer](#sur-mac--télécharge-lapplication)
+**Sur Mac et sur Windows** :
+- [télécharger pour macOS](../../releases/latest/download/Moodle-Bridge-macOS.zip) ([comment l'installer](#sur-mac--télécharge-lapplication))
+- [télécharger pour Windows](../../releases/latest/download/Moodle-Bridge-Windows.exe) ([comment l'installer](#sur-windows--télécharge-lapplication))
 
 Moodle Bridge se connecte à ton Moodle comme le fait l'appli mobile officielle et récupère automatiquement :
 - les **documents** des cours (PDF, diaporamas, sujets, archives…), rangés dans un dossier par cours ;
