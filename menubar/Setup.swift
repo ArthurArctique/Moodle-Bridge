@@ -58,10 +58,13 @@ struct CourseItem: Decodable, Identifiable {
     let shortname: String?
     let fullname: String
     let configured: Bool
+    /// Écarté dans la configuration existante
+    let ignored: Bool?
 }
 
 struct CourseList: Decodable {
     let courses: [CourseItem]
+    let addNewCourses: Bool?
 }
 
 struct InstallDone: Decodable {
@@ -356,6 +359,8 @@ final class SetupModel: ObservableObject {
     // Cours
     @Published private(set) var courses: [CourseItem] = []
     @Published var excluded: Set<Int> = []
+    /// nil : pas encore lu dans la configuration
+    @Published var addNewCourses: Bool?
     // Options
     @Published var interval = 120
     @Published var firstSync = true
@@ -761,15 +766,19 @@ final class SetupModel: ObservableObject {
         busy = "Liste de tes cours…"
         defer { busy = nil }
         do {
-            courses = try await cli.call(CourseList.self, ["init", "--answers", "-"], input: answers(until: "courses")).courses
+            let list = try await cli.call(CourseList.self, ["init", "--answers", "-"], input: answers(until: "courses"))
+            courses = list.courses
+            addNewCourses = addNewCourses ?? list.addNewCourses
             excluded = excluded.intersection(courses.filter { !$0.configured }.map(\.id))
         } catch {
             self.error = error.localizedDescription
         }
     }
 
+    var followedCount: Int { courses.filter { $0.ignored != true }.count - excluded.count }
+
     func follows(_ course: CourseItem) -> Binding<Bool> {
-        Binding(get: { !self.excluded.contains(course.id) },
+        Binding(get: { course.ignored != true && !self.excluded.contains(course.id) },
                 set: { if $0 { self.excluded.remove(course.id) } else { self.excluded.insert(course.id) } })
     }
 
@@ -796,6 +805,7 @@ final class SetupModel: ObservableObject {
         log = []
         var data = answers()
         data["exclude_courses"] = Array(excluded)
+        data["add_new_courses"] = addNewCourses ?? true
         data["first_sync"] = firstSync
         data["schedule"] = schedule
         data["menubar"] = false  // c'est cette application
@@ -1681,8 +1691,12 @@ struct CoursesStep: View {
             StepTitle(title: "Tes cours",
                       subtitle: "Décoche ceux à laisser de côté : anciens cours, espaces d'information, cours communs…")
             if !model.courses.isEmpty {
+                OptionToggle(title: "Ajouter automatiquement les nouveaux cours",
+                             detail: "Un cours qui apparaît plus tard sur Moodle est suivi dès la synchronisation qui le "
+                                + "découvre. Sinon, l'application te demande s'il faut le suivre.",
+                             isOn: Binding(get: { model.addNewCourses ?? true }, set: { model.addNewCourses = $0 }))
                 HStack {
-                    Text("\(model.courses.count - model.excluded.count) cours suivis sur \(model.courses.count)")
+                    Text("\(model.followedCount) cours suivis sur \(model.courses.count)")
                         .font(.callout.weight(.medium))
                     Spacer()
                     Button("Tout cocher") { model.excluded = [] }
@@ -1695,7 +1709,8 @@ struct CoursesStep: View {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(course.fullname).font(.callout).lineLimit(2)
                                 if let short = course.shortname, short != course.fullname {
-                                    Text(course.configured ? "\(short) · déjà configuré" : short)
+                                    Text(course.ignored == true ? "\(short) · ignoré"
+                                         : course.configured ? "\(short) · déjà configuré" : short)
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }

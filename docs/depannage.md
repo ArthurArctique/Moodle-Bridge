@@ -32,7 +32,8 @@ Journaux :
 | « Moodle inaccessible : HTTP 503 » ou maintenance | Moodle est indisponible. Le passage suivant réessaiera tout seul. |
 | `CERTIFICATE_VERIFY_FAILED`, « le certificat n'est pas reconnu » (macOS) | Le Python de python.org n'a pas encore ses certificats : lance *Applications → Python 3.x → Install Certificates.command*. |
 | Des fichiers dans `_a_classer/` | Normal : le pont préfère ne pas deviner. Déplace-les dans le bon dossier, la synchronisation suivante les retrouve par leur empreinte. |
-| Un nouveau cours « non configuré » | `courses --add-all`, ou relance `install.py`. |
+| Un nouveau cours « non configuré », ou « pas encore suivi » | Il attend ta réponse : **Suivre** ou **Ignorer** dans l'onglet Essentiel, ou `courses --add-all`. Pour que les suivants s'ajoutent tout seuls : « Ajouter automatiquement les nouveaux cours », dans le menu ⋯ ou avec `courses --auto on`. |
+| Un cours dont je ne veux pas a été ajouté | **Ne plus suivre**, dans l'onglet Essentiel, pendant une semaine ; ensuite, `courses --ignore ID`. Ses fichiers déjà rangés restent en place. |
 | « claude indisponible », « Not logged in » | La commande d'IA n'est pas connectée : `claude auth login` ou `codex login`. En attendant, les fichiers ambigus vont dans `_a_classer/`. |
 | Codex : « model is not supported » | Choisis un modèle de la liste avec `ai` ou l'onglet IA : ce sont ceux de ton compte. |
 | Les vidéos ne sont pas téléchargées | Volontaire : elles sont listées avec leur lien Moodle (`exclude.list_only_mimetypes`). |

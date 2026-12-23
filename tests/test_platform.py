@@ -15,7 +15,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from mb import api, config, credentials, schedule, texts, util, wizard  # noqa: E402
+from mb import api, config, courses, credentials, schedule, texts, util, wizard  # noqa: E402
 
 try:
     from mb import llm
@@ -213,10 +213,10 @@ class WizardTest(unittest.TestCase):
               "wwwroot": SITE}
 
     def test_courses_config_keeps_existing_and_dedupes_codes(self):
-        courses = [{"id": 1, "shortname": "ABC", "fullname": "A"}, {"id": 2, "shortname": "abc", "fullname": "B"},
-                   {"id": 3, "shortname": "X/Y", "fullname": "C"}, {"id": 4, "shortname": "Z", "fullname": "D"}]
+        enrolled = [{"id": 1, "shortname": "ABC", "fullname": "A"}, {"id": 2, "shortname": "abc", "fullname": "B"},
+                    {"id": 3, "shortname": "X/Y", "fullname": "C"}, {"id": 4, "shortname": "Z", "fullname": "D"}]
         existing = {"1": {"dest": "Perso", "code": "P"}}
-        result = wizard.courses_config(courses, "mirror", existing, exclude=[4])
+        result = courses.entries(enrolled, "mirror", existing, exclude=[4])
         self.assertEqual(result["1"], {"dest": "Perso", "code": "P"})
         self.assertEqual(result["2"]["code"], "abc")
         self.assertEqual(result["3"]["dest"], "X-Y")

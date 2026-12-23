@@ -12,7 +12,7 @@ import os
 import time
 from pathlib import Path
 
-from . import essentials, schedule, summaries, system, util, vault
+from . import courses, essentials, schedule, summaries, system, util, vault
 
 try:
     from . import ai
@@ -108,6 +108,11 @@ def _argv(cfg, command):
 
 def build(cfg, state, now=None, running=False, scheduled=False, previous=None):
     now = int(now or time.time())
+    previous = previous or {}
+    # Pendant un passage : l'application vérifie que ce processus vit encore
+    current = {"running": running, "pid": os.getpid() if running else None, "started_at": now if running else None}
+    if not running and previous.get("running") and previous["pid"] != os.getpid() and cfg.lock_path.exists():
+        current = {key: previous[key] for key in current}  # autre commande appelée entre-temps : le passage continue
     items = state.get("items", {})
     remote = state.get("remote", {})
     days = int(cfg.data["index"].get("news_days") or 7)
@@ -128,11 +133,10 @@ def build(cfg, state, now=None, running=False, scheduled=False, previous=None):
         "launchd_label": schedule.label(cfg), "schedule_installed": schedule.installed(cfg),
         "task_name": schedule.task_name(cfg),  # la même tâche dans le Planificateur de tâches de Windows
         "interval_minutes": cfg.interval_minutes,
-        # Pendant un passage : l'application vérifie que ce processus vit encore
-        "running": running, "pid": os.getpid() if running else None, "started_at": now if running else None,
+        **current,
         # Le minuteur de launchd repart de chaque passage qu'il lance, relances à la main comprises
         # (vérifié sur macOS 27) : c'est le point de départ de l'estimation du prochain passage
-        "last_scheduled_at": now if running and scheduled else (previous or {}).get("last_scheduled_at"),
+        "last_scheduled_at": now if running and scheduled else previous.get("last_scheduled_at"),
         "last_sync": _ts(state.get("last_sync")), "last_attempt": max(attempts) if attempts else None,
         "last_error": state.get("last_error"),
         "last_error_kind": state.get("last_error_kind") if state.get("last_error") else None,
@@ -151,6 +155,10 @@ def build(cfg, state, now=None, running=False, scheduled=False, previous=None):
         "history": [_run(h) for h in reversed(state.get("history", [])[-MAX_RUNS:])],
         "sync_argv": _argv(cfg, "sync") + ["--quiet"],
         "token_argv": _argv(cfg, "token"),
+        # Nouveaux cours : réglage, ceux de la semaine ou qui attendent une réponse, commande qui les suit ou les ignore
+        "add_new_courses": cfg.data["add_new_courses"],
+        "new_courses": courses.recent(cfg, state, now),
+        "courses_argv": _argv(cfg, "courses"),
         # Onglet IA : réglage actuel (lu dans la configuration, sans lancer de commande) et commande à appeler
         "vault_dir": str(cfg.vault_dir) if cfg.vault_dir else None,
         "ai": ai.current(cfg) if ai else None,

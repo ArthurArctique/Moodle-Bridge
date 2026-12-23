@@ -22,7 +22,23 @@ Chaque cours suivi a une entrée sous `courses`, repérée par son identifiant M
 | `skip` | `true` pour ne plus suivre ce cours |
 | `routes` | envoyer certaines sections vers un autre dossier, par exemple `[{"sections": "^TP", "dest": "Info/TP", "code": "TP"}]` (expression régulière sur le nom de la section) |
 
-`courses --add-all` ajoute d'un coup tous les nouveaux cours, dans le mode de `default_mode`.
+### Les nouveaux cours
+
+`add_new_courses` décide de ce qui arrive quand un cours apparaît sur Moodle après l'installation :
+
+- `true` : il est suivi dès la synchronisation qui le découvre, dans un dossier à son nom et dans le mode de `default_mode`. C'est le choix proposé à l'installation.
+- `false` (valeur par défaut d'une installation plus ancienne) : rien n'est téléchargé, il attend ta réponse dans l'onglet Essentiel de l'application.
+
+Le réglage se change dans le menu ⋯ de l'application, « Ajouter automatiquement les nouveaux cours », ou en ligne de commande :
+
+| Commande | Effet |
+|---|---|
+| `courses --auto on` ou `--auto off` | activer ou arrêter l'ajout automatique |
+| `courses --follow ID` | suivre ce cours, même ignoré jusqu'ici |
+| `courses --ignore ID` | ne plus le suivre ; ses fichiers déjà rangés restent en place |
+| `courses --add-all` | ajouter d'un coup tous ceux qui attendent |
+
+Un cours ignoré ou décoché n'est jamais ajouté automatiquement.
 
 ## Le rangement par séance (`classify`)
 

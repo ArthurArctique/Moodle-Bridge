@@ -8,7 +8,7 @@ import time
 import urllib.error
 from pathlib import Path
 
-from . import classify, fetch, summaries, system, texts, util
+from . import classify, courses, fetch, summaries, system, texts, util
 from .api import MoodleError, TokenError
 
 PLACED = classify.PLACED
@@ -21,7 +21,7 @@ META_FIELDS = ("courseid", "course", "cmid", "modname", "module", "module_url", 
 # ---------------------------------------------------------------- état et verrou
 
 def empty_state():
-    return {"version": 1, "items": {}, "hash_cache": {}, "remote": {}, "history": [],
+    return {"version": 1, "items": {}, "hash_cache": {}, "remote": {}, "history": [], "new_courses": {},
             "last_sync": None, "last_attempt": None, "last_error": None}
 
 
@@ -227,7 +227,8 @@ def run(cfg, client, classifier=None, dry_run=False, log=print, summarizer=None)
     now = int(time.time())
     report = {"new": [], "updated": [], "present": [], "inbox": [], "zotero": [], "imported": [],
               "errors": [], "removed": [], "moved": [], "missing": [], "decisions": {},
-              "unconfigured": {}, "listed": 0, "classifier_error": None, "texts": 0, "texts_changed": []}
+              "added": [], "discovered": [], "unconfigured": {}, "listed": 0, "classifier_error": None,
+              "texts": 0, "texts_changed": []}
 
     if not dry_run:
         state["last_attempt"] = util.iso_now()
@@ -236,9 +237,10 @@ def run(cfg, client, classifier=None, dry_run=False, log=print, summarizer=None)
                           with_texts=cfg.texts_enabled)
     remote = snap["items"]
     log(f"Moodle : {len(snap['courses'])} cours, {len(remote)} fichiers distants.")
-    for course in snap["courses"]:
-        if cfg.course(course["id"]) is None and not cfg.is_skipped(course["id"]):
-            report["unconfigured"][course["id"]] = course["shortname"]
+    report["added"], waiting, report["discovered"] = courses.discover(cfg, state, snap["courses"], now)
+    report["unconfigured"] = {c["id"]: c["shortname"] for c in waiting}
+    for course in report["added"]:
+        log(f"Nouveau cours suivi : {course['fullname']}, dans {cfg.course(course['id'])['dest']}")
 
     # Textes (sections, pages, consignes, annonces) : seulement pour les cours configurés
     previous = state["remote"].get("texts") or {}
@@ -525,7 +527,6 @@ def run(cfg, client, classifier=None, dry_run=False, log=print, summarizer=None)
     state.setdefault("summaries", {})
     summaries.update(cfg, state["summaries"], state["remote"], kept_texts, summarizer, log, now,
                      limit=summaries.MAX_ANNOUNCEMENTS)
-    state["remote"]["unconfigured"] = {str(k): v for k, v in report["unconfigured"].items()}
     state["remote"]["texts"] = kept_texts
     state["remote"]["texts_courses"] = sorted(
         text_courses | {c["id"] for c in snap["courses"] if cfg.course(c["id"])} if cfg.texts_enabled else [])
@@ -539,6 +540,8 @@ def run(cfg, client, classifier=None, dry_run=False, log=print, summarizer=None)
     state["history"].append({"at": state["last_sync"], **{k: len(report[k]) for k in
                              ("new", "updated", "present", "inbox", "zotero", "imported", "errors", "removed",
                               "texts_changed")}})
+    if report["added"]:
+        courses.keep(cfg, report["added"])
     save_state(cfg.state_path, state, cfg.env_root)
     if cfg.plan_path.exists():
         cfg.plan_path.unlink()

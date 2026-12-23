@@ -50,6 +50,9 @@ struct Snapshot: Decodable, Identifiable {
     let vaultDir: String?
     let ai: AiCurrent?
     let aiArgv: [String]?
+    let addNewCourses: Bool?
+    let newCourses: [NewCourse]?
+    let coursesArgv: [String]?
 
     var id: String { slug }
 
@@ -68,6 +71,18 @@ struct Snapshot: Decodable, Identifiable {
         while next < now.timeIntervalSince1970 - 120 { next += interval }
         return next
     }
+}
+
+/// Cours apparu sur Moodle après l'installation.
+struct NewCourse: Decodable, Identifiable {
+    let id: Int
+    let name: String
+    /// « waiting » tant que personne n'a répondu, puis « followed » ou « ignored »
+    let status: String
+    /// Son dossier, s'il est suivi
+    let folder: String?
+
+    var isWaiting: Bool { status == "waiting" }
 }
 
 struct Counts: Decodable {
@@ -384,6 +399,7 @@ final class Bridge: ObservableObject {
     @Published private(set) var notesKicked: [String: Date] = [:]
     @Published private(set) var aiStatus: [String: AiStatus] = [:]
     @Published private(set) var aiBusy: Set<String> = []
+    @Published private(set) var coursesBusy: Set<String> = []
     @Published private(set) var aiModels = AiModels()
     private var aiRead: [String: Date] = [:]
 
@@ -755,6 +771,45 @@ final class Bridge: ObservableObject {
                 }
             }
         }
+    }
+
+    /// Suivre d'office les cours qui apparaissent sur Moodle, à commencer par ceux qui attendent une réponse.
+    func addNewCourses(_ snap: Snapshot, _ on: Bool) {
+        let waiting = (snap.newCourses ?? []).contains { $0.isWaiting }
+        Task {
+            guard await setCourses(snap, "--auto", on ? "on" : "off") else { return }
+            if on && waiting {
+                syncNow(snap)
+            } else {
+                message = on ? "Un nouveau cours sera ajouté dès la synchronisation qui le découvre."
+                    : "Un nouveau cours attendra ta réponse ici, dans Essentiel."
+            }
+        }
+    }
+
+    func follow(_ snap: Snapshot, _ course: NewCourse) {
+        Task {
+            if await setCourses(snap, "--follow", String(course.id)) { syncNow(snap) }
+        }
+    }
+
+    func ignore(_ snap: Snapshot, _ course: NewCourse) {
+        Task {
+            let done = await setCourses(snap, "--ignore", String(course.id))
+            if done && !course.isWaiting { message = "Les fichiers déjà rangés restent en place." }
+        }
+    }
+
+    /// Vrai si le pont a enregistré le réglage ; sinon, `message` dit pourquoi.
+    private func setCourses(_ snap: Snapshot, _ option: String, _ value: String) async -> Bool {
+        guard let argv = snap.coursesArgv, !coursesBusy.contains(snap.slug) else { return false }
+        coursesBusy.insert(snap.slug)
+        message = nil
+        let result = await Task.detached { BridgeRuntime.execute(argv + [option, value]) }.value
+        coursesBusy.remove(snap.slug)
+        reload()
+        if result.status != 0 { message = Bridge.problem(result.log, "Réglage des cours impossible.") }
+        return result.status == 0
     }
 
     nonisolated static func run(_ argv: [String], wait: Bool) -> Bool {
@@ -1154,7 +1209,7 @@ struct TabBar: View {
 
     private func count(_ tab: Tab) -> Int? {
         switch tab {
-        case .essentials: return bridge.alerts(snap).count
+        case .essentials: return bridge.alerts(snap).count + (snap.newCourses ?? []).filter { $0.isWaiting }.count
         case .files: return bridge.unread(snap)
         case .upcoming: return snap.upcoming.filter { $0.at >= bridge.now.timeIntervalSince1970 - 3600 }.count
         case .news: return bridge.unreadNews(snap)
@@ -1549,8 +1604,8 @@ struct BridgeAlert: Identifiable {
     let action: (label: String, tab: Tab)?
 }
 
-/// Premier onglet : problèmes, notes à découvrir, changements annoncés, la semaine, les examens. Les fichiers à
-/// classer ou pour Zotero n'y figurent pas : l'état du pont, juste au-dessus, les affiche déjà.
+/// Premier onglet : problèmes, notes à découvrir, nouveaux cours, changements annoncés, la semaine, les examens. Les
+/// fichiers à classer ou pour Zotero n'y figurent pas : l'état du pont, juste au-dessus, les affiche déjà.
 struct EssentialsView: View {
     @EnvironmentObject var bridge: Bridge
     let snap: Snapshot
@@ -1565,10 +1620,12 @@ struct EssentialsView: View {
         let changes = data?.changes ?? []
         let alerts = bridge.alerts(snap)
         let todo = todo(data)
+        let courses = snap.newCourses ?? []
+        let nothingToDo = alerts.isEmpty && todo.isEmpty && courses.isEmpty
         LazyVStack(alignment: .leading, spacing: 10) {
             if data == nil {
                 Placeholder(text: "Résumé indisponible : il apparaîtra après le prochain passage.")
-            } else if alerts.isEmpty && todo.isEmpty && week.isEmpty && exams.isEmpty && changes.isEmpty
+            } else if nothingToDo && week.isEmpty && exams.isEmpty && changes.isEmpty
                         && snap.counts.inbox + snap.counts.zoteroPending == 0 {
                 Placeholder(text: "Rien d'important pour l'instant : aucune échéance dans les 7 jours, "
                             + "aucun examen ni changement annoncé.")
@@ -1586,6 +1643,9 @@ struct EssentialsView: View {
                         }
                     }
                     .padding(.horizontal, 6)
+                }
+                if !courses.isEmpty {
+                    section("Nouveaux cours", symbol: "books.vertical") { NewCoursesList(snap: snap, courses: courses) }
                 }
                 if !changes.isEmpty {
                     section("Changements annoncés", symbol: "exclamationmark.triangle") { rows(changes) }
@@ -1645,11 +1705,63 @@ struct EssentialsView: View {
             items.append(Todo(text: mysteries == 1 ? "1 note à découvrir" : "\(mysteries) notes à découvrir",
                               symbol: "gift", tint: .pink, tab: .notes))
         }
-        if let courses = data?.unconfigured, !courses.isEmpty {
+        // Pont plus ancien, sans la liste des nouveaux cours
+        if snap.newCourses == nil, let courses = data?.unconfigured, !courses.isEmpty {
             items.append(Todo(text: "\(courses.count) cours non configuré\(courses.count > 1 ? "s" : "")",
                               symbol: "questionmark.folder", tint: .secondary, tab: nil))
         }
         return items
+    }
+}
+
+/// Cours apparus sur Moodle : ceux qui attendent une réponse, puis ceux de la semaine, suivis d'office ou non.
+struct NewCoursesList: View {
+    @EnvironmentObject var bridge: Bridge
+    let snap: Snapshot
+    let courses: [NewCourse]
+    @State private var showAll = false
+
+    var body: some View {
+        let shown = showAll || courses.count <= 4 ? courses : Array(courses.prefix(3))
+        let more = courses.count - shown.count
+        let manual = snap.addNewCourses != true
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(shown) { row($0) }
+            if more > 0 || manual {
+                HStack(spacing: 14) {
+                    if more > 0 { Button("Voir les \(more) autres") { showAll = true } }
+                    if manual {
+                        Button("Ajouter automatiquement les nouveaux cours") { bridge.addNewCourses(snap, true) }
+                    }
+                }
+            }
+        }
+        .buttonStyle(.link)
+        .font(.caption)
+        .disabled(bridge.coursesBusy.contains(snap.slug))
+        .padding(.horizontal, 6)
+    }
+
+    private func row(_ course: NewCourse) -> some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(course.name).font(.callout).lineLimit(2)
+                Text(state(course)).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            if course.folder == nil {
+                Button("Suivre") { bridge.follow(snap, course) }
+            } else {
+                Button("Ne plus suivre") { bridge.ignore(snap, course) }
+            }
+            if course.isWaiting { Button("Ignorer") { bridge.ignore(snap, course) } }
+        }
+        .help(course.name)
+    }
+
+    private func state(_ course: NewCourse) -> String {
+        guard let folder = course.folder else { return course.isWaiting ? "Pas encore suivi" : "Ignoré" }
+        return "Suivi, dans le dossier " + folder.split(separator: "/").joined(separator: " › ")
     }
 }
 
@@ -2295,6 +2407,12 @@ struct Footer: View {
             Button { bridge.openURL(snap.site + "/my/") } label: { Label("Moodle", systemImage: "safari") }
             Spacer()
             Menu {
+                if let add = snap.addNewCourses, snap.coursesArgv != nil {
+                    Toggle("Ajouter automatiquement les nouveaux cours", isOn: Binding(
+                        get: { add },
+                        set: { bridge.addNewCourses(snap, $0) }))
+                        .disabled(bridge.coursesBusy.contains(snap.slug))
+                }
                 Toggle("Ouvrir à la connexion", isOn: Binding(
                     get: { bridge.launchAtLogin },
                     set: { bridge.setLaunchAtLogin($0) }))

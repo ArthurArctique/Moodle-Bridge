@@ -16,7 +16,9 @@ DEFAULTS = {
     "keychain_service": "moodle-token",
     "env_root": "..",
     "courses": {},
-    # Mode des cours ajoutés par `courses --add-all` : mirror (sections Moodle) ou classify (modèle de langage)
+    # Suivre d'office les cours qui apparaissent sur Moodle après l'installation ; sinon, ils attendent une réponse
+    "add_new_courses": False,
+    # Mode des cours ajoutés après l'installation : mirror (sections Moodle) ou classify (modèle de langage)
     "default_mode": "mirror",
     "exclude": {
         # Activités dont les « fichiers » sont des pages web Moodle et non des documents

@@ -75,6 +75,7 @@ namespace MoodleBridge
         // Cours
         public List<Node> Courses = new List<Node>();
         public HashSet<int> Excluded = new HashSet<int>();
+        public bool? AddNewCourses;  // null : pas encore lu dans la configuration
         // Options
         public int Interval = 120;
         public bool FirstSync = true, Schedule = true, OpenAtLogin = true, SkillClaude, SkillCodex;
@@ -488,7 +489,9 @@ namespace MoodleBridge
         {
             Do("Liste de tes cours…", async () =>
             {
-                Courses = (await Call(new[] { "init", "--answers", "-" }, Answers("courses"), null))["courses"].List;
+                Node answer = await Call(new[] { "init", "--answers", "-" }, Answers("courses"), null);
+                Courses = answer["courses"].List;
+                AddNewCourses = AddNewCourses ?? answer["add_new_courses"].Bool;
                 Excluded.IntersectWith(Courses.Where(c => !c["configured"].Bool).Select(c => c["id"].Int));
             });
         }
@@ -498,6 +501,7 @@ namespace MoodleBridge
             Failed = false;
             var data = Answers(null);
             data["exclude_courses"] = Excluded.ToArray();
+            data["add_new_courses"] = AddNewCourses ?? true;
             data["first_sync"] = FirstSync;
             data["schedule"] = Schedule;
             data["menubar"] = false;  // c'est cette application
@@ -1178,7 +1182,7 @@ namespace MoodleBridge
             TextBlock count = Ui.Text("", 13, "Fg", true);
             Action update = () =>
             {
-                count.Text = (model.Courses.Count - model.Excluded.Count) + " cours suivis sur " + model.Courses.Count;
+                count.Text = (model.Courses.Count(c => !c["ignored"].Bool) - model.Excluded.Count) + " cours suivis sur " + model.Courses.Count;
                 Footer();
             };
             var rows = new StackPanel();
@@ -1187,11 +1191,12 @@ namespace MoodleBridge
                 Node course = item;
                 int id = course["id"].Int;
                 string name = course["fullname"].Str, code = course["shortname"].Str;
-                bool configured = course["configured"].Bool;  // réglé dans la configuration existante, pas ici
+                bool configured = course["configured"].Bool, ignored = course["ignored"].Bool;  // réglé dans la configuration existante, pas ici
                 var box = new CheckBox
                 {
-                    IsChecked = !model.Excluded.Contains(id), IsEnabled = !configured, Margin = new Thickness(11, 7, 11, 7),
-                    Content = Ui.V(1, Ui.Text(name, 13, "Fg", false, true), code == null || code == name ? null : Ui.Text(code + (configured ? " · déjà configuré" : ""), 11.5, "Fg2")),
+                    IsChecked = !ignored && !model.Excluded.Contains(id), IsEnabled = !configured, Margin = new Thickness(11, 7, 11, 7),
+                    Content = Ui.V(1, Ui.Text(name, 13, "Fg", false, true),
+                                   code == null || code == name ? null : Ui.Text(code + (ignored ? " · ignoré" : configured ? " · déjà configuré" : ""), 11.5, "Fg2")),
                 };
                 AutomationProperties.SetName(box, name);
                 Ui.OnToggle(box, on => { if (on) model.Excluded.Remove(id); else model.Excluded.Add(id); update(); });
@@ -1207,7 +1212,10 @@ namespace MoodleBridge
                 model.Excluded = new HashSet<int>(model.Courses.Where(c => !c["configured"].Bool).Select(c => c["id"].Int));
                 Build();
             }, "Link");
-            return Ui.V(14, title, Ui.Line(0, null, count, Ui.H(14, all, none)), list);
+            return Ui.V(14, title,
+                Toggle("Ajouter automatiquement les nouveaux cours", "Un cours qui apparaît plus tard sur Moodle est suivi dès la synchronisation qui le découvre. "
+                       + "Sinon, l'application te demande s'il faut le suivre.", model.AddNewCourses ?? true, on => model.AddNewCourses = on),
+                Ui.Line(0, null, count, Ui.H(14, all, none)), list);
         }
 
         UIElement Options()

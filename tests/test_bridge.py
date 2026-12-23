@@ -763,7 +763,8 @@ class EssentialsTests(unittest.TestCase):
         state = sync.empty_state()
         state["items"] = {"a": {"status": "inbox"}, "b": {"status": "inbox"}, "c": {"status": "zotero_pending"},
                           "d": {"status": "placed"}}
-        state["remote"] = {"courses": [], "events": [], "unconfigured": {"99": "Autre cours"},
+        state["remote"] = {"courses": [{"id": 10, "shortname": "M1_TST"}, {"id": 99, "shortname": "Autre cours"}],
+                           "events": [],
                            "announcements": [ann("TP reporté", 3600), ann("Report du partiel", 10 * day),
                                              ann("Convocation au partiel", 10 * day), ann("Partiel 2024", 20 * day),
                                              ann("Cours annulé", 60, course=99), ann("Organisation", 60)],

@@ -4,7 +4,7 @@ import time
 from collections import OrderedDict, defaultdict
 from pathlib import Path
 
-from . import summaries, texts, util
+from . import courses, summaries, texts, util
 from .fetch import browser_url
 
 INITIAL_IMPORT_THRESHOLD = 25
@@ -321,11 +321,11 @@ def render(cfg, state, now=None):
     lines += ["", "## À classer", ""] + _inbox(cfg, items)
     if cfg.zotero_enabled or any(e.get("status") == "zotero_pending" for e in items.values()):
         lines += ["", "## À importer dans Zotero", ""] + _zotero(cfg, items)
-    unconfigured = remote.get("unconfigured") or {}
+    unconfigured = courses.unknown(cfg, remote.get("courses", []))
     if unconfigured:
         lines += ["", "## Cours non configurés", ""]
-        lines += [f"- {esc(name)} (id {cid}) — fichiers ignorés tant que le cours n'a pas de destination"
-                  for cid, name in sorted(unconfigured.items(), key=lambda kv: kv[1] or "")]
+        lines += [f"- {esc(course['shortname'])} (id {course['id']}) — fichiers ignorés tant que le cours n'a pas de "
+                  "destination" for course in sorted(unconfigured, key=lambda c: c["shortname"] or "")]
     if show_texts:
         lines += ["", "## Modalités de contrôle", ""] + _mcc(cfg, remote)
     lines += ["", "## Cours", ""]

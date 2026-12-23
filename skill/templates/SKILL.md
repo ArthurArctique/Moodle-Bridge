@@ -38,7 +38,7 @@ Pour répondre à « qu'ai-je à rendre ? », « quoi de neuf ? », « que dit l
 {{CLI}} status   --config {{CONFIG}} [--json] [--check-token]
 {{CLI}} sync     --config {{CONFIG}} [--dry-run]
 {{CLI}} index    --config {{CONFIG}}
-{{CLI}} courses  --config {{CONFIG}} [--json] [--add-all [--mode mirror|classify]]
+{{CLI}} courses  --config {{CONFIG}} [--json] [--auto on|off] [--follow ID…] [--ignore ID…] [--add-all] [--mode mirror|classify]
 {{CLI}} texts    --config {{CONFIG}} [--mcc] [--course CODE] [--kind section|label|description|page|assign|announcement] [--json]
 {{CLI}} schedule status|install|uninstall|kick --config {{CONFIG}} [--interval MIN]
 {{CLI}} token    --config {{CONFIG}} [--method password|browser|key]   # dans le terminal de l'utilisateur
@@ -70,8 +70,9 @@ Pour répondre à « qu'ai-je à rendre ? », « quoi de neuf ? », « que dit l
 | Comment est calculée la note d'une UE ? | `texts --mcc` ; Moodle fait foi : dater la réponse (« texte relevé le … ») |
 | Un fichier est dans `{{INBOX}}` | le déplacer dans le bon dossier, puis `sync` (retrouvé par empreinte) ; pour les versions futures, ajouter une entrée `overrides` |
 | Un fichier est mal rangé | le déplacer, puis `sync` ; ajouter `overrides` si la règle doit durer |
-| Un nouveau cours n'est pas suivi | `courses` ; l'ajouter avec `courses --add-all` ou à la main dans `courses` des réglages, après accord |
-| Ne plus suivre un cours | dans les réglages : `"<id>": {"skip": true}` |
+| Un nouveau cours n'est pas suivi | `courses` ; l'ajouter avec `courses --follow ID` (tous : `--add-all`), après accord, puis `sync` |
+| Ajouter automatiquement les nouveaux cours, ou arrêter | `courses --auto on` ou `--auto off`, après accord |
+| Ne plus suivre un cours | `courses --ignore ID`, après accord ; ses fichiers restent en place |
 | Changer la fréquence | `schedule install --interval MIN` (configuration persistante : demander avant) |
 | Jeton refusé (`invalidtoken`, « jeton refusé ») | donner à l'utilisateur la commande `token` à lancer **dans son terminal** ; ne pas se connecter à sa place |
 | Changer le dossier du coffre ou des textes | `vault.dir`, `texts.dir` dans les réglages, puis `index` ; l'ancien dossier n'est pas supprimé |

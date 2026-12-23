@@ -10,7 +10,7 @@ Exemples :
   moodle_bridge.py token  --config <env>/.moodle-bridge/config.json [--method password|browser|key]
   moodle_bridge.py sync   --config <env>/.moodle-bridge/config.json [--dry-run]
   moodle_bridge.py status --config <env>/.moodle-bridge/config.json [--json]
-  moodle_bridge.py courses --config … [--add-all]
+  moodle_bridge.py courses --config … [--auto on|off | --add-all | --follow ID | --ignore ID]
 """
 
 import argparse
@@ -31,7 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from mb import (api, classify, config, credentials, index, schedule, sites, summaries,  # noqa: E402
+from mb import (api, classify, config, courses, credentials, index, schedule, sites, summaries,  # noqa: E402
                 sync, system, texts, util, vault, wizard)
 
 
@@ -279,29 +279,58 @@ def install_actions():
 
 def cmd_courses(args):
     cfg = load_config(args)
+    if args.auto or args.follow or args.ignore:
+        return set_courses(cfg, args)
     client = make_client(cfg)
     info = client.call("core_webservice_get_site_info")
-    courses = client.call("core_enrol_get_users_courses", userid=info["userid"])
+    enrolled = client.call("core_enrol_get_users_courses", userid=info["userid"])
     if args.add_all:
-        mode = args.mode or cfg.data.get("default_mode") or "mirror"
-        data = json.loads(cfg.path.read_text("utf-8"))
-        before = set(data.get("courses") or {})
-        data["courses"] = wizard.courses_config(courses, mode, data.get("courses"))
-        util.write_json_atomic(cfg.path, data)
-        added = [data["courses"][k] for k in data["courses"] if k not in before]
-        print(f"{len(added)} cours ajouté(s) en mode {mode}" + "".join(f"\n  + {c['code']} — {c['name']}" for c in added))
-        cfg = load_config(args)
+        added = courses.unknown(cfg, enrolled)
+        courses.follow(cfg, added, args.mode)
+        print(f"{len(added)} cours ajouté(s)" + followed(cfg, added))
     if args.json:
         print(json.dumps([{"id": c["id"], "shortname": c.get("shortname"), "fullname": util.nfc(c.get("fullname") or ""),
-                           "config": cfg.data["courses"].get(str(c["id"]))} for c in courses],
+                           "config": cfg.data["courses"].get(str(c["id"]))} for c in enrolled],
                          ensure_ascii=False, indent=2))
         return 0
-    print(f"{info.get('fullname')} — {len(courses)} cours\n")
-    for course in sorted(courses, key=lambda c: c.get("fullname", "")):
+    print(f"{info.get('fullname')} — {len(enrolled)} cours\n")
+    for course in sorted(enrolled, key=lambda c: c.get("fullname", "")):
         conf = cfg.course(course["id"])
         where = (f"→ {conf['dest']} ({conf['mode']})" if conf
                  else "→ ignoré" if cfg.is_skipped(course["id"]) else "→ non configuré")
         print(f"  {course['id']:>8}  {course.get('shortname', ''):<18} {util.nfc(course.get('fullname', ''))[:55]:<55} {where}")
+    print(f"\n{new_courses_rule(cfg)}")
+    return 0
+
+
+def followed(cfg, added):
+    """Une ligne par cours : son dossier et son mode de rangement."""
+    confs = [cfg.course(course["id"]) for course in added]
+    return "".join(f"\n  + {conf['dest']} ({conf['mode']}) — {conf['name']}" for conf in confs)
+
+
+def new_courses_rule(cfg):
+    return ("Les nouveaux cours sont ajoutés automatiquement (--auto off pour arrêter)." if cfg.data["add_new_courses"]
+            else "Les nouveaux cours ne sont pas ajoutés automatiquement (--auto on pour le faire).")
+
+
+def set_courses(cfg, args):
+    """Suivi des nouveaux cours, cours à suivre ou à ignorer : sans contacter Moodle, d'après le dernier passage."""
+    known = {str(c["id"]): c for c in sync.load_state(cfg.state_path)["remote"].get("courses", [])}
+    lost = [courseid for courseid in args.follow + args.ignore if courseid not in known]
+    if lost:
+        print(f"Cours absent du dernier passage : {', '.join(lost)}", file=sys.stderr)
+        return 1
+    chosen, dropped = ([known[courseid] for courseid in ids] for ids in (args.follow, args.ignore))
+    if args.auto:
+        courses.edit(cfg, lambda data: data.update(add_new_courses=args.auto == "on"))
+        print(new_courses_rule(cfg))
+    if chosen:
+        courses.follow(cfg, chosen, args.mode)
+        print(f"{len(chosen)} cours suivi(s) dès la prochaine synchronisation" + followed(cfg, chosen))
+    if dropped:
+        courses.ignore(cfg, dropped)
+        print("Ne sera plus suivi : " + ", ".join(course["fullname"] for course in dropped))
     return 0
 
 
@@ -344,15 +373,19 @@ def summary_line(report):
 
 
 def notify_report(cfg, report):
+    added, waiting = (", ".join(course["fullname"] for course in report[key]) for key in ("added", "discovered"))
+    added = f"Nouveau(x) cours suivi(s) : {added}" if added else None
     fresh = report["new"] + report["updated"] + report["inbox"] + report["zotero"]
     if fresh:
         codes = Counter(key.split("/")[0] for key in fresh)
         names = ", ".join(f"{(cfg.course(int(c)) or {'code': c})['code']} ({n})" for c, n in codes.most_common())
         extra = "".join([f" — {len(report['inbox'])} à classer" if report["inbox"] else "",
                          f" — {len(report['zotero'])} pour Zotero" if report["zotero"] else ""])
-        util.notify("Moodle", f"{len(fresh)} nouveau(x) fichier(s) : {names}{extra}")
-    if report["unconfigured"]:
-        util.notify("Moodle", f"Cours non configuré(s) : {', '.join(report['unconfigured'].values())}")
+        util.notify("Moodle", f"{len(fresh)} nouveau(x) fichier(s) : {names}{extra}", added)
+    elif added:
+        util.notify("Moodle", added)
+    if waiting:
+        util.notify("Moodle", f"Nouveau(x) cours, pas encore suivi(s) : {waiting}")
     # Un texte de modalités de contrôle modifié change le calcul des notes : toujours le signaler
     state_texts = sync.load_state(cfg.state_path)["remote"].get("texts") or {}
     mcc = [state_texts[t] for t in report.get("texts_changed", [])
@@ -392,6 +425,7 @@ def describe_http_error(exc):
 
 def cmd_sync(args):
     cfg = load_config(args)
+    followed_at_start = {courseid for courseid in cfg.data["courses"] if cfg.course(courseid)}
     log = util.Logger(cfg.log_path, quiet=args.quiet)
     can_notify = cfg.data.get("notify") and not args.dry_run
     log(f"--- synchronisation {'(simulation) ' if args.dry_run else ''}{util.iso_now()}", screen=not args.quiet)
@@ -436,7 +470,13 @@ def cmd_sync(args):
         log(f"Index : {cfg.index_path}")
     if can_notify:
         notify_report(cfg, report)
-    return 0
+    # Cours suivi depuis l'application pendant ce passage : ses fichiers n'attendent pas le prochain
+    cfg = load_config(args)
+    late = {courseid for courseid in cfg.data["courses"] if cfg.course(courseid)} - followed_at_start
+    if not late - {str(course["id"]) for course in report["added"]}:
+        return 0
+    args.scheduled = False
+    return cmd_sync(args)
 
 
 def _fail(cfg, log, message, can_notify, urgent, kind=None):
@@ -882,7 +922,10 @@ def main(argv=None):
     p.add_argument("--from-app", action="store_true",
                    help="application : connexion reçue en JSON sur l'entrée standard (jamais en argument)")
     p = with_config("courses", cmd_courses, "lister les cours et leur destination")
+    p.add_argument("--auto", choices=["on", "off"], help="ajouter automatiquement les nouveaux cours, ou arrêter")
     p.add_argument("--add-all", action="store_true", help="suivre tous les cours pas encore configurés")
+    p.add_argument("--follow", nargs="+", metavar="ID", default=[], help="suivre ces cours, même ignorés jusqu'ici")
+    p.add_argument("--ignore", nargs="+", metavar="ID", default=[], help="ne plus suivre ces cours (les fichiers restent)")
     p.add_argument("--mode", choices=["mirror", "classify"], help="mode des cours ajoutés (défaut : default_mode)")
     p.add_argument("--json", action="store_true")
     p = with_config("sync", cmd_sync, "synchroniser maintenant")

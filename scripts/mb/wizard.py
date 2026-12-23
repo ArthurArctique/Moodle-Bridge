@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
-from . import FEATURES, __version__, api, config, credentials, sites, system, util, vault
+from . import FEATURES, __version__, api, config, courses, credentials, sites, system, util, vault
 
 try:
     from . import llm
@@ -111,32 +111,6 @@ def default_env():
     return Path.home() / "Moodle"
 
 
-def course_code(shortname, taken=()):
-    """Nom de dossier lisible et sûr tiré du nom court Moodle, unique parmi `taken`."""
-    base = util.safe_name(re.sub(r"[\s/\\:]+", "-", shortname or "").strip("-"), 40) or "Cours"
-    code, n = base, 2
-    while code.lower() in {t.lower() for t in taken}:
-        code, n = f"{base}-{n}", n + 1
-    return code
-
-
-def courses_config(courses, mode, existing=None, exclude=()):
-    """Entrées `courses` de la configuration pour les cours suivis, sans toucher à celles qui existent."""
-    result = dict(existing or {})
-    taken = [c.get("code") or "" for c in result.values()]
-    for course in sorted(courses, key=lambda c: c.get("fullname") or ""):
-        key = str(course["id"])
-        if key in result:
-            continue
-        if course["id"] in exclude or key in {str(e) for e in exclude}:
-            result[key] = {"skip": True, "name": course.get("fullname")}
-            continue
-        code = course_code(course.get("shortname") or course.get("fullname"), taken)
-        taken.append(code)
-        result[key] = {"dest": code, "code": code, "mode": mode, "name": course.get("fullname")}
-    return result
-
-
 def base_config(site, keychain_service, engine, index_path, texts_dir, interval, mode, vault_dir=None):
     data = {
         "version": 1,
@@ -144,6 +118,7 @@ def base_config(site, keychain_service, engine, index_path, texts_dir, interval,
         "keychain_service": keychain_service,
         "env_root": "..",
         "courses": {},
+        "add_new_courses": True,
         "vault": {"dir": vault_dir, "title": "Moodle"},
         "index": {"path": index_path, "title": "Moodle"},
         "texts": {"dir": texts_dir},
@@ -371,7 +346,7 @@ def run(answers=None, actions=None, ask=input, ask_secret=getpass.getpass):
     service = (previous or {}).get("keychain_service") or token_service(site)
     data = base_config(site, service, engine, index_path, texts_dir, interval, mode, vault_dir)
     if previous:
-        data = config.deep_merge(previous, {k: v for k, v in data.items() if k != "courses"})
+        data = config.deep_merge(previous, {k: v for k, v in data.items() if k not in ("courses", "add_new_courses")})
     write_config(config_path, data)
     cfg = config.load(config_path)
     say(p, f"  ✓ Configuration : {config_path}\n")
@@ -403,13 +378,13 @@ def run(answers=None, actions=None, ask=input, ask_secret=getpass.getpass):
     # 7. Cours
     client = api.Client(cfg.site, credentials.read_token(cfg.data["keychain_service"]))
     info = client.call("core_webservice_get_site_info")
-    courses = client.call("core_enrol_get_users_courses", userid=info["userid"])
+    enrolled = client.call("core_enrol_get_users_courses", userid=info["userid"])
     if until == "courses":
-        return {"config": str(config_path), "courses": [
+        return {"config": str(config_path), "add_new_courses": cfg.data["add_new_courses"], "courses": [
             {"id": c["id"], "shortname": c.get("shortname"), "fullname": util.nfc(c.get("fullname") or ""),
-             "configured": str(c["id"]) in cfg.data["courses"]}
-            for c in sorted(courses, key=lambda c: c.get("fullname") or "")]}
-    new = [c for c in courses if str(c["id"]) not in cfg.data["courses"]]
+             "configured": str(c["id"]) in cfg.data["courses"], "ignored": cfg.is_skipped(c["id"])}
+            for c in sorted(enrolled, key=lambda c: c.get("fullname") or "")]}
+    new = courses.unknown(cfg, enrolled)
     exclude = []
     if new and p.interactive:
         print(f"{len(new)} cours trouvé(s) :")
@@ -420,8 +395,10 @@ def run(answers=None, actions=None, ask=input, ask_secret=getpass.getpass):
         exclude = [c["id"] for n, c in enumerate(new, start=1) if n in picked]
     elif new:
         exclude = list((answers or {}).get("exclude_courses") or [])
+    auto = p.yes("add_new_courses", "Ajouter automatiquement les cours qui apparaîtront plus tard sur Moodle ?",
+                 cfg.data["add_new_courses"])
     data = json.loads(config_path.read_text("utf-8"))
-    data["courses"] = courses_config(courses, mode, data.get("courses"), exclude)
+    data.update(courses=courses.entries(enrolled, mode, data.get("courses"), exclude), add_new_courses=auto)
     write_config(config_path, data)
     cfg = config.load(config_path)
     followed = [c for c in data["courses"].values() if not c.get("skip")]

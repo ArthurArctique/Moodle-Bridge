@@ -110,7 +110,7 @@ L'assistant pose quelques questions. Chacune a une valeur par défaut : Entrée 
 4. **Une IA** pour ranger les fichiers ambigus et résumer les annonces : facultatif, voir [IA](#ia-facultative).
 5. **La fréquence** de synchronisation : toutes les 2 h par défaut.
 6. **La connexion à Moodle**, voir juste en dessous.
-7. **Les cours à suivre** : tous par défaut, tu peux en exclure.
+7. **Les cours à suivre** : tous par défaut, tu peux en exclure. Ceux qui apparaîtront plus tard sont ajoutés automatiquement, sauf si tu réponds non.
 8. **Pour finir** : première synchronisation, synchronisation automatique, puis selon l'édition l'application macOS et le skill pour tes agents IA.
 
 Tu peux relancer `install.py` quand tu veux, par exemple pour ajouter des cours ou activer l'IA. L'installation est mise à jour sans rien perdre.
@@ -223,13 +223,13 @@ Il n'y a rien à faire : la synchronisation tourne toute seule. Ouvre la note `A
 # remplace ~/Moodle par ton dossier de cours
 python3 scripts/moodle_bridge.py sync    --config ~/Moodle/.moodle-bridge/config.json   # synchroniser maintenant
 python3 scripts/moodle_bridge.py status  --config ~/Moodle/.moodle-bridge/config.json   # état, retard, fichiers à classer
-python3 scripts/moodle_bridge.py courses --config ~/Moodle/.moodle-bridge/config.json   # cours suivis (--add-all : en ajouter)
+python3 scripts/moodle_bridge.py courses --config ~/Moodle/.moodle-bridge/config.json   # cours suivis, et comment en ajouter
 python3 scripts/moodle_bridge.py texts   --config ~/Moodle/.moodle-bridge/config.json --mcc   # modalités de contrôle
 ```
 
 - **Un fichier dans `_a_classer/`** : déplace-le où tu veux, la synchronisation suivante le retrouve par son empreinte.
 - **Un fichier mal rangé** : déplace-le aussi. Rien n'est retéléchargé.
-- **Un nouveau semestre** : relance `install.py`, ou utilise `courses --add-all`.
+- **Un nouveau semestre** : ses cours sont ajoutés automatiquement si le réglage est activé, dans le menu ⋯ de l'application ou avec `courses --auto on`. Sinon, choisis lesquels suivre dans l'onglet Essentiel, ou ajoute-les tous avec `courses --add-all`.
 - **Les réglages** sont dans `.moodle-bridge/config.json` : voir [docs/configuration.md](docs/configuration.md).
 
 ## IA (facultative)
@@ -272,7 +272,7 @@ Pour un autre agent, utilise `--dest <dossier de skills de l'agent>`. Tu n'as pa
 L'application affiche, dans la barre des menus de macOS ou la zone de notification de Windows :
 - une icône d'état : à jour, en cours, en retard ou en échec ;
 - le nombre de nouveaux documents ;
-- un onglet **Essentiel** : changements annoncés (report, annulation, salle…), échéances de la semaine, examens, problèmes du pont ;
+- un onglet **Essentiel** : nouveaux cours, changements annoncés (report, annulation, salle…), échéances de la semaine, examens, problèmes du pont ;
 - un panneau avec les derniers documents, les échéances et les annonces (résumé au clic) ;
 - les nouvelles notes publiées sur Moodle, en « mystère » jusqu'à ce que tu cliques pour les découvrir (facultatif, `notes.enabled`) ;
 - un onglet **IA** pour installer une IA, s'y connecter, et choisir son modèle et son raisonnement ;

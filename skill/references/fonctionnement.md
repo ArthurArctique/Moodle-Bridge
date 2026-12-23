@@ -35,6 +35,8 @@ La tâche planifiée passe toutes les `schedule.interval_minutes`. Un passage ma
 - Windows : le Planificateur de tâches (dossier « MoodleBridge ») ;
 - Linux : cron.
 
+**Nouveaux cours** : un cours sans entrée dans `courses` est suivi dès le passage qui le découvre si `add_new_courses` vaut `true` (dossier à son nom, mode `default_mode`). Sinon, rien n'est téléchargé et il attend une réponse : `courses --follow ID`, `--ignore ID` ou `--add-all`. Un cours avec `skip: true` n'est jamais ajouté automatiquement.
+
 **Règle de rattrapage pour les agents** : au début d'une tâche qui touche aux cours, aux documents ou aux échéances, lancer `status --json`. Si `late` est vrai, lancer `sync` tout de suite et l'annoncer en une ligne. Ne pas le refaire dans la même conversation.
 
 ## Rangement
@@ -187,6 +189,7 @@ Toute clé absente prend la valeur par défaut de `scripts/mb/config.py`.
   "keychain_service": "moodle-bridge:moodle.exemple.fr",
   "env_root": "..",
   "default_mode": "mirror",
+  "add_new_courses": true,
   "courses": {
     "1234": {"dest": "ABC", "code": "ABC", "mode": "classify", "name": "Nom du cours",
              "routes": [{"sections": "^TD\\d+\\s*-", "dest": "XYZ", "code": "XYZ"}]},

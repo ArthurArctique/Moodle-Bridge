@@ -17,6 +17,7 @@ import re
 import time
 import unicodedata
 
+from . import courses
 from .index import recent_announcements, upcoming
 
 WEEK_DAYS = 7
@@ -90,7 +91,7 @@ def build(cfg, state, now=None, mysteries=0):
     counts = {}
     for entry in items.values():
         counts[entry.get("status")] = counts.get(entry.get("status"), 0) + 1
-    unconfigured = sorted(map(str, (remote.get("unconfigured") or {}).values()))
+    unconfigured = sorted(str(c["shortname"]) for c in courses.unknown(cfg, remote.get("courses", [])))
     actions = {"inbox": counts.get("inbox", 0), "zotero_pending": counts.get("zotero_pending", 0),
                "mysteries": mysteries, "unconfigured": unconfigured}
     return {

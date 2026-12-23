@@ -22,6 +22,7 @@ Une petite icône dans la barre des menus. Un clic ouvre un panneau. Une fenêtr
 - **Essentiel** (l'icône de maison, premier onglet) : ce qui compte en ce moment, sans IA.
   - les problèmes que l'état du pont n'affiche pas : classement automatique en panne, relevé des notes en échec ;
   - les notes à découvrir ;
+  - les **nouveaux cours** : ceux qui attendent ta réponse (« Suivre » ou « Ignorer ») et, pendant une semaine, ceux qui viennent d'être ajoutés (« Ne plus suivre ») ;
   - les **changements annoncés** : report, annulation, salle, distanciel, campus bloqué… ;
   - les échéances des 7 prochains jours, avec une toque pour les évaluations ;
   - les **examens et évaluations** : annonces des 14 derniers jours qui en parlent (convocation, partiel, CC, oral, restitution…), échéances jusqu'à 30 jours.
@@ -38,6 +39,7 @@ Quand les titres des onglets et leurs compteurs ne tiennent pas dans la largeur 
 - **Coffre** : ouvre la note d'accueil du coffre Obsidian. Si Obsidian ne connaît pas encore ce coffre, la note s'ouvre dans l'éditeur par défaut et le panneau indique quel dossier ouvrir comme coffre.
 
 Le panneau **ne contacte jamais Moodle** : il lit l'état que Moodle Bridge écrit dans `~/Library/Caches/moodle-bridge/` à chaque passage. Une seule application sert toutes les installations du Mac. Elle ne fait que lancer des commandes du pont :
+- les nouveaux cours : `courses --auto`, `--follow` et `--ignore`, qui changent les réglages ;
 - l'onglet IA : `ai status`, `ai models`, `ai set` et `ai test`, qui interrogent les outils d'IA de ta machine ; `ai install`, `ai login` et `ai add-model`, dans le Terminal ;
 - la fenêtre d'installation : `check-site`, `init`, `token`. C'est le pont qui contacte Moodle et range le jeton dans le Trousseau. L'application lui transmet ta réponse de connexion par l'entrée standard, sans la garder ni l'afficher.
 
@@ -77,7 +79,7 @@ Elle s'ouvre au premier lancement s'il n'existe encore aucune installation, et �
 3. **Dossiers** : où ranger les cours (`~/Moodle`, ou un dossier de ton coffre Obsidian) et le sous-dossier des notes Obsidian. Documents, Bureau, iCloud et OneDrive sont signalés : macOS y bloque la synchronisation en arrière-plan sans autorisation.
 4. **IA** : aucune, une IA reliée à ton compte (Claude Code, Codex, Gemini) ou une IA locale (Ollama, LM Studio, Strata), avec son modèle, son raisonnement et le mode de rangement. **Installer** lance la commande officielle d'un outil absent dans le Terminal. La page se met à jour ensuite toute seule ; **Actualiser** la revérifie à la demande. Voir [Quelle IA choisir ?](ia.md#quelle-ia-choisir-)
 5. **Connexion** : par le navigateur, par identifiant et mot de passe, ou par clé de sécurité. Voir [Première connexion](premiere-connexion.md#depuis-lapplication-macos-windows).
-6. **Cours** : tous cochés, décoche ceux à laisser de côté.
+6. **Cours** : tous cochés, décoche ceux à laisser de côté. « Ajouter automatiquement les nouveaux cours » suit aussi ceux qui apparaîtront plus tard. Ce réglage se change ensuite dans le menu ⋯ du panneau.
 7. **Options** : fréquence, première synchronisation, ouverture à la connexion, skill pour tes agents IA.
 8. **Installation** : la progression s'affiche ligne à ligne, puis un récapitulatif.
 

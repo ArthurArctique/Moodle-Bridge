@@ -246,7 +246,11 @@ namespace MoodleBridge
         ContextMenu Menu(params MenuItem[] items)
         {
             var menu = new ContextMenu();
-            foreach (MenuItem item in items.Where(i => i != null)) menu.Items.Add(item);
+            foreach (MenuItem item in items.Where(i => i != null))
+            {
+                menu.Items.Add(item);
+                item.Click += delegate { menu.IsOpen = false; };  // sans le clavier dans le menu (lecteur d'écran), il resterait ouvert
+            }
             menu.Opened += delegate { MenuOpen = true; };
             menu.Closed += delegate { MenuOpen = false; };
             return menu.Items.Count == 0 ? null : menu;
@@ -363,7 +367,7 @@ namespace MoodleBridge
         {
             switch (item.Id)
             {
-                case "essentials": return bridge.Alerts(snap).Count;
+                case "essentials": return bridge.Alerts(snap).Count + snap["new_courses"].List.Count(Bridge.IsWaiting);
                 case "files": return bridge.Unread(snap);
                 case "upcoming": return Coming(snap["upcoming"]).Count;
                 case "news": return bridge.UnreadNews(snap);
@@ -431,7 +435,10 @@ namespace MoodleBridge
             Button more = null;
             more = Ui.Button(null, Glyph.More, () =>
             {
+                bool add = snap["add_new_courses"].Bool;
                 ContextMenu menu = Menu(
+                    Item("Ajouter automatiquement les nouveaux cours", () => bridge.AddNewCourses(snap, !add), add)
+                        .With(i => i.IsEnabled = !bridge.CoursesBusy.Contains(snap.Slug)),
                     Item("Ouvrir à l'ouverture de session", () => bridge.SetLaunchAtLogin(!Integration.LaunchAtLogin), Integration.LaunchAtLogin),
                     Item("Journal du pont", () => bridge.OpenLog(snap)),
                     Item("Ajouter un Moodle…", SetupWindow.Open),
@@ -457,7 +464,7 @@ namespace MoodleBridge
 
         // ---------------------------------------------------------------- Essentiel
 
-        /// Problèmes, notes à découvrir, changements annoncés, la semaine, les examens. Les fichiers à classer ou pour Zotero
+        /// Problèmes, notes à découvrir, nouveaux cours, changements annoncés, la semaine, les examens. Les fichiers à classer ou pour Zotero
         /// n'y figurent pas : l'état du pont, juste au-dessus, les affiche déjà.
         UIElement Essentials(Snap snap)
         {
@@ -466,25 +473,22 @@ namespace MoodleBridge
             List<Node> week = Coming(data["week"]), changes = data["changes"].List;
             List<Node> exams = data["exams"].List.Where(e => e["source"].Str == "announcement" || e["at"].Num >= bridge.Now - 3600).ToList();
             List<Alert> alerts = bridge.Alerts(snap);
-            int mysteries = bridge.Mysteries(snap), unconfigured = data["unconfigured"].List.Count;
+            List<Node> courses = snap["new_courses"].List;
+            int mysteries = bridge.Mysteries(snap);
             Node counts = snap["counts"];
-            if (alerts.Count + mysteries + unconfigured + week.Count + exams.Count + changes.Count + counts["inbox"].Int + counts["zotero_pending"].Int == 0)
+            if (alerts.Count + mysteries + courses.Count + week.Count + exams.Count + changes.Count + counts["inbox"].Int + counts["zotero_pending"].Int == 0)
                 return Placeholder("Rien d'important pour l'instant : aucune échéance dans les 7 jours, aucun examen ni changement annoncé.");
 
             var sections = alerts.Select(Warning).ToList();
-            var todo = new WrapPanel { Margin = new Thickness(6, 0, 6, -4) };
             if (mysteries > 0)
             {
-                Border chip = Ui.Chip(Fmt.Plural(mysteries, "note à découvrir", "notes à découvrir"), Glyph.Gift, "Pink");
                 Button open = Ui.Button("Voir les notes à découvrir", null, () => Select("notes"), "Pill");
-                open.Content = chip;
+                open.Content = Ui.Chip(Fmt.Plural(mysteries, "note à découvrir", "notes à découvrir"), Glyph.Gift, "Pink");
                 open.Padding = new Thickness(0);
-                open.Margin = new Thickness(0, 0, 6, 4);
-                todo.Children.Add(open);
+                open.Margin = new Thickness(6, 0, 6, 0);
+                sections.Add(open);
             }
-            if (unconfigured > 0)
-                todo.Children.Add(Ui.Chip(unconfigured + " cours non configuré" + (unconfigured > 1 ? "s" : ""), Glyph.Help, "Gray").With(c => c.Margin = new Thickness(0, 0, 6, 4)));
-            if (todo.Children.Count > 0) sections.Add(todo);
+            if (courses.Count > 0) sections.Add(Section("Nouveaux cours", Glyph.Books, NewCourses(snap, courses)));
             if (changes.Count > 0) sections.Add(Section("Changements annoncés", Glyph.Warning, changes.Select(c => Essential(c, false))));
             sections.Add(Section("Cette semaine", Glyph.Calendar, week.Count > 0 ? week.Select(d => Deadline(d, d["exam"].Bool))
                 : new[] { Ui.Text("Aucune échéance dans les 7 jours.", 12.5, "Fg2").With(t => t.Margin = new Thickness(6, 2, 6, 0)) }));
@@ -499,6 +503,38 @@ namespace MoodleBridge
             var label = (FrameworkElement)Ui.Label(title, glyph, 11.5, "Fg2");
             label.Margin = new Thickness(6, 0, 6, 2);
             return Ui.V(1, new UIElement[] { label }.Concat(rows).ToArray());
+        }
+
+        /// Cours apparus sur Moodle : ceux qui attendent une réponse, puis ceux de la semaine, suivis d'office ou non.
+        IEnumerable<UIElement> NewCourses(Snap snap, List<Node> courses)
+        {
+            const string all = "nouveaux cours";
+            int shown = expanded.Contains(all) || courses.Count <= 4 ? courses.Count : 3;
+            foreach (Node course in courses.Take(shown)) yield return CourseRow(snap, course);
+            Button more = shown == courses.Count ? null : Ui.Button("Voir les " + (courses.Count - shown) + " autres", null, () => { expanded.Add(all); Build(); }, "Link");
+            Button auto = snap["add_new_courses"].Bool ? null
+                : Ui.Button("Ajouter automatiquement les nouveaux cours", null, () => bridge.AddNewCourses(snap, true), "Link")
+                    .With(b => b.IsEnabled = !bridge.CoursesBusy.Contains(snap.Slug));
+            if (more != null || auto != null) yield return Ui.H(16, more, auto).With(p => p.Margin = new Thickness(6, 3, 6, 0));
+        }
+
+        UIElement CourseRow(Snap snap, Node course)
+        {
+            string name = course["name"].Str ?? "", folder = course["folder"].Str;
+            bool followed = folder != null, waiting = Bridge.IsWaiting(course);
+            Func<string, Action, Button> action = (text, click) => Ui.Button(text, null, click, "Link").With(b =>
+            {
+                b.IsEnabled = !bridge.CoursesBusy.Contains(snap.Slug);
+                AutomationProperties.SetName(b, text + " : " + name);
+            });
+            StackPanel actions = Ui.H(12, followed ? null : action("Suivre", () => bridge.Follow(snap, course)),
+                                      followed || waiting ? action(followed ? "Ne plus suivre" : "Ignorer", () => bridge.Ignore(snap, course)) : null);
+            actions.VerticalAlignment = VerticalAlignment.Center;
+            string state = followed ? "Suivi, dans le dossier " + Crumbs(folder) : waiting ? "Pas encore suivi" : "Ignoré";
+            DockPanel row = Ui.Line(10, null, Ui.V(1, Ui.Lines(name, 2, 13), Ui.Text(state, 11.5, "Fg2")), actions);
+            row.Margin = new Thickness(6, 4, 6, 4);
+            row.ToolTip = name;
+            return row;
         }
 
         UIElement Warning(Alert alert)
@@ -523,11 +559,13 @@ namespace MoodleBridge
             return Ui.V(1, rows.ToArray());
         }
 
+        /// « Matieres › GNF › TD › TD02 » plutôt que « Matieres/GNF/TD/TD02 »
+        static string Crumbs(string folder) { return string.Join(" › ", (folder ?? "").Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries)); }
+
         UIElement FileRow(Snap snap, Node file)
         {
             string status = file["status"].Str, name = file["filename"].Str, path = file["path"].Str, why = file["why"].Str;
-            // « Matieres › GNF › TD › TD02 » plutôt que « Matieres/GNF/TD/TD02 »
-            string crumbs = string.Join(" › ", (file["folder"].Str ?? "").Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries));
+            string crumbs = Crumbs(file["folder"].Str);
             string where = crumbs, glyph = Glyph.Folder, color = "Fg2";
             if (status == "inbox") { where = "à classer · " + crumbs; glyph = Glyph.Inbox; color = "Orange"; }
             if (status == "zotero_pending") { where = "à importer dans Zotero"; glyph = Glyph.Books; color = "Purple"; }

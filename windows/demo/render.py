@@ -99,11 +99,12 @@ STATUS = {
                  deadline(360, "BIO", "Compte rendu de TP — phylogénie moléculaire et construction d'arbres à partir d'alignements")],
     "announcements": [ROOM, news(5, "STAT", "Données du TP 4 mises à jour", "Le fichier contenait une erreur.", attachment=True),
                       news(74, "GEN", "Permanence avant le partiel", "Mardi de 12 h à 13 h en amphi C.")],
-    "essentials": {"problems": [{"kind": "classify", "message": "Claude Code ne répond pas (délai dépassé)."}], "unconfigured": [1],
+    "essentials": {"problems": [{"kind": "classify", "message": "Claude Code ne répond pas (délai dépassé)."}],
                    "week": WEEK, "changes": [ROOM], "exams": [deadline(220, "ANG", "Oral : présentation d'un article", exam=True)]},
     "history": [{"at": NOW - 1800, "ok": True, "new": 2, "inbox": 1}, {"at": NOW - 9000, "ok": True},
                 {"at": NOW - 16200, "ok": False, "error": "Moodle injoignable (réseau)", "kind": "network"}],
-    "sync_argv": ["x"], "token_argv": ["x"], "ai": AI["current"], "ai_argv": ["x"],
+    "sync_argv": ["x"], "token_argv": ["x"], "ai": AI["current"], "ai_argv": ["x"], "courses_argv": ["x"], "add_new_courses": True,
+    "new_courses": [{"id": 6, "at": NOW - 1800, "name": "Écologie évolutive", "status": "followed", "folder": "Écologie"}],
 }
 FIELDS = {"grade": "31 / 40", "on20": 15.5, "ratio": 0.775, "workbook": "Reportée dans le classeur (Génétique, note 2)", "workbook_tone": "ok",
           "feedback": "Très bonne maîtrise des croisements ; la partie sur les cartes génétiques est à revoir."}
@@ -124,7 +125,8 @@ SETUP = {
               "vaults": [str(Path.home() / "Documents" / "Études")], "engines": ENGINES, "installs": [], "sites": sites.for_app()},
     "site": {"site": SITE, "sitename": "Université Exemple", "usable": True, "login": "browser"},
     "launch": {"method": "browser", "passport": "x", "url": SITE},
-    "courses": [{"id": n, "shortname": code, "fullname": name, "configured": False} for n, (code, name) in enumerate(COURSES, 1)],
+    "courses": [{"id": n, "shortname": code, "fullname": name, "configured": False, "ignored": False}
+                for n, (code, name) in enumerate(COURSES, 1)],
     "installed": {"steps": ["sync", "schedule"], "pending": []},
 }
 

@@ -239,7 +239,7 @@ namespace MoodleBridge
         public string Selected;
         public string Message;
         public readonly Dictionary<string, Node> AiStatus = new Dictionary<string, Node>();
-        public readonly HashSet<string> AiBusy = new HashSet<string>();
+        public readonly HashSet<string> AiBusy = new HashSet<string>(), CoursesBusy = new HashSet<string>();
         public readonly AiModels AiModels = new AiModels();
         readonly Dictionary<string, double> aiRead = new Dictionary<string, double>();
 
@@ -662,6 +662,42 @@ namespace MoodleBridge
                 // Sans tâche planifiée : lancer le pont directement
                 bool ok = (installed && task != null && RunTask(task)) || Runtime.Launch(argv);
                 if (!ok) Post(() => { kicked.Remove(snap.Slug); Message = "Impossible de lancer la synchronisation."; });
+            });
+            Changed();
+        }
+
+        public static bool IsWaiting(Node course) { return course["status"].Str == "waiting"; }
+
+        /// Suivre d'office les cours qui apparaissent sur Moodle, à commencer par ceux qui attendent une réponse.
+        public void AddNewCourses(Snap snap, bool on)
+        {
+            SetCourses(snap, "--auto", on ? "on" : "off", () =>
+            {
+                if (on && snap["new_courses"].List.Any(IsWaiting)) { SyncNow(snap); return; }
+                Message = on ? "Un nouveau cours sera ajouté dès la synchronisation qui le découvre." : "Un nouveau cours attendra ta réponse ici, dans Essentiel.";
+            });
+        }
+
+        public void Follow(Snap snap, Node course) { SetCourses(snap, "--follow", course["id"].Int.ToString(), () => SyncNow(snap)); }
+
+        public void Ignore(Snap snap, Node course)
+        {
+            SetCourses(snap, "--ignore", course["id"].Int.ToString(), () => { if (!IsWaiting(course)) Message = "Les fichiers déjà rangés restent en place."; });
+        }
+
+        void SetCourses(Snap snap, string option, string value, Action done)
+        {
+            if (!CoursesBusy.Add(snap.Slug)) return;
+            Message = null;
+            Task.Run(() =>
+            {
+                Result result = Runtime.Execute(snap["courses_argv"].Strings.Concat(new[] { option, value }).ToList(), null, null);
+                Post(() =>
+                {
+                    CoursesBusy.Remove(snap.Slug);
+                    Reload();
+                    if (result.Status == 0) done(); else Message = Problem(result, "Réglage des cours impossible.");
+                });
             });
             Changed();
         }

@@ -36,6 +36,7 @@ Utile quand c'est l'agent qui pose les questions. Les réponses sont passées en
 | `mode` | `classify` (dossiers CM/TD/TP, avec IA) ou `mirror` (sections Moodle) | `classify` avec IA, sinon `mirror` |
 | `interval` | minutes entre deux synchronisations | `120` |
 | `exclude_courses` | identifiants Moodle des cours à ne pas suivre | `[]` |
+| `add_new_courses` | suivre automatiquement les cours qui apparaîtront plus tard sur Moodle | `true` ; une installation existante garde son réglage |
 | `first_sync` | lancer la première synchronisation | `true` |
 | `schedule` | installer la tâche planifiée (**accord de l'utilisateur requis**) | `true` |
 | `menubar` | installer l'application, macOS ou Windows (**accord requis**) | `true` |

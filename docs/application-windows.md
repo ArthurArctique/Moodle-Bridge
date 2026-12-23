@@ -63,6 +63,8 @@ py scripts\moodle_bridge.py menubar install
 
 **Ouverture à l'ouverture de session** : menu ⋯ du panneau, ou clic droit sur l'icône. Elle n'est pas activée d'office.
 
+**Nouveaux cours** : le même menu ⋯ permet de les ajouter automatiquement, ou d'arrêter. Voir [Les nouveaux cours](configuration.md#les-nouveaux-cours).
+
 ## La fenêtre d'installation
 
 Elle s'ouvre au premier lancement s'il n'existe encore aucune installation, et à tout moment par « Ajouter un Moodle… ». Les étapes sont celles de [l'application macOS](application-macos.md#la-fenêtre-dinstallation), à quelques différences près :
