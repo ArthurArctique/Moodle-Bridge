@@ -14,7 +14,7 @@ Une petite toque en bas à droite de l'écran, à côté de l'horloge. Un clic o
 </p>
 
 > [!NOTE]
-> L'application a été essayée sur un seul PC (Windows 11, Python 3.11 et 3.13), avec un faux Moodle. Si quelque chose casse chez toi, raconte-le dans une *issue*.
+> L'application a été testée sous Windows 11, avec un vrai Moodle. Si quelque chose casse chez toi, raconte-le dans une *issue*.
 
 ## Où est l'icône ?
 

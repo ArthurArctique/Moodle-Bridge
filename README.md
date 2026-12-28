@@ -16,7 +16,8 @@ Il tient à jour un **coffre Obsidian** bien rangé : une page d'accueil, une no
 
 - **Lecture seule** : rien n'est jamais déposé, posté ni marqué comme lu sur Moodle.
 - **Rien n'est écrasé** : tes annotations dans un PDF restent intactes. Une nouvelle version arrive à côté de l'ancienne.
-- **Python seul**, sans paquet à installer. macOS et Windows, et en théorie Linux ([non testé](#prérequis)).
+- **Python seul**, sans paquet à installer. macOS et Windows, et en théorie Linux ([jamais testé](#sans-lapplication--dans-un-terminal)).
+- **La plupart des Moodle conviennent** : le tien doit seulement autoriser l'appli mobile. L'installation le vérifie.
 
 <table align="center">
   <tr>
@@ -56,7 +57,44 @@ Il tient à jour un **coffre Obsidian** bien rangé : une page d'accueil, une no
 - **Un même dossier pour plusieurs ordinateurs**, dans OneDrive ou iCloud : le deuxième reprend les cours, les règles et les documents du premier.
 - **Sur Mac**, un clic droit sur l'icône pour synchroniser, et la synchronisation automatique ne s'arrête plus quand OneDrive ou iCloud ne garde un fichier qu'en ligne.
 
-## Le plus rapide : confie l'installation à ton agent IA
+## Sur Mac : télécharge l'application
+
+Pas de terminal, pas de `git` : l'application s'installe comme n'importe quelle autre, puis une fenêtre te guide pas à pas.
+
+**[Télécharger Moodle Bridge pour macOS](../../releases/latest/download/Moodle-Bridge-macOS.zip)** (macOS 13 ou plus récent, Apple Silicon ou Intel)
+
+1. Ouvre le zip et glisse **Moodle Bridge** dans le dossier **Applications**.
+2. Ouvre-la. La première fois, macOS refuse : l'application n'est pas signée par un compte développeur Apple (payant). Va dans **Réglages Système › Confidentialité et sécurité**, puis clique sur **Ouvrir quand même** en bas de la page.
+3. Suis la fenêtre : ton établissement, à chercher par son nom, puis le dossier des cours, une IA si tu veux, [la connexion](#première-connexion-à-moodle) et les cours à suivre. C'est tout : une petite toque apparaît dans la barre des menus, en haut à droite de l'écran.
+
+Il faut Python 3.9 ou plus récent ; s'il manque, la fenêtre propose d'installer les outils d'Apple, qui le fournissent.
+
+Pour mettre à jour, remplace l'application par la nouvelle version : tes réglages et tes cours sont conservés. Détails : [docs/application-macos.md](docs/application-macos.md).
+
+## Sur Windows : télécharge l'application
+
+La même application, dans la zone de notification : une petite toque en bas à droite de l'écran, derrière la flèche **^**.
+
+**[Télécharger Moodle Bridge pour Windows](../../releases/latest/download/Moodle-Bridge-Windows.exe)** (Windows 10 ou 11)
+
+1. Ouvre le fichier téléchargé. Windows affiche « Windows a protégé votre ordinateur », parce que l'application n'est pas signée : clique sur **Informations complémentaires**, puis sur **Exécuter quand même**.
+2. Suis la fenêtre, comme sur Mac.
+
+Il faut Python 3.9 ou plus récent ; s'il manque, la fenêtre propose de le télécharger depuis python.org (celui du Microsoft Store ne convient pas).
+
+Pour garder l'icône toujours visible, fais-la glisser de la flèche **^** vers la barre des tâches. Pour mettre à jour, ouvre le nouveau fichier téléchargé. Détails : [docs/application-windows.md](docs/application-windows.md).
+
+## Première connexion à Moodle
+
+La fenêtre d'installation s'en occupe, sans terminal. Elle choisit la méthode d'après ton Moodle :
+- **tu passes par une page de ton établissement** (CAS, ENT, Shibboleth, compte Microsoft…) : clique sur « Se connecter dans le navigateur », connecte-toi comme d'habitude, puis accepte quand le navigateur demande s'il peut ouvrir Moodle Bridge. La fenêtre se met à jour toute seule ;
+- **tu as un identifiant et un mot de passe propres à Moodle** : tape-les dans la fenêtre.
+
+Moodle Bridge ne garde **jamais ton mot de passe**. Il obtient de Moodle un *jeton*, la même clé que celle de l'appli mobile, et le range dans le coffre-fort de ton système : le Trousseau sur Mac, le Gestionnaire d'identification sur Windows. Quand le jeton expire, l'application affiche « Renouveler le jeton… » : un clic rouvre cette étape.
+
+Rien ne revient du navigateur, ou tu préfères coller une clé de sécurité ? Voir [docs/premiere-connexion.md](docs/premiere-connexion.md#depuis-lapplication-macos-windows).
+
+## Ou confie l'installation à ton agent IA
 
 Tu ne veux vraiment rien comprendre, juste que ça marche, et vite ? Soit, on ne juge pas. Enfin, un peu. Clone le dépôt et ouvre-le avec Claude Code, Codex ou Gemini CLI :
 
@@ -68,62 +106,23 @@ claude      # ou codex, ou gemini
 
 Puis demande-lui : *« Installe Moodle Bridge pour moi. »*
 
-L'agent trouve ses consignes dans le dépôt ([`AGENTS.md`](AGENTS.md)). Il te pose quelques questions : ton Moodle, où ranger tes cours, avec ou sans IA. Ensuite il installe tout. Une seule étape te revient : la connexion à Moodle, dans ton propre terminal, pour que ton mot de passe ne passe jamais par l'agent.
+L'agent trouve ses consignes dans le dépôt ([`AGENTS.md`](AGENTS.md)). Il te pose quelques questions : ton Moodle, où ranger tes cours, avec ou sans IA. Ensuite il installe tout. Une seule étape te revient : la connexion à Moodle, dans ton propre terminal, pour que ton mot de passe ne passe jamais par l'agent. Si tu passes par une page de ton établissement, elle est [un peu plus longue qu'avec l'application](#se-connecter-depuis-le-terminal).
 
 Pendant qu'il travaille, tu pourrais lire la suite de ce README. Quelqu'un a passé des soirées à l'écrire, pour toi. Mais fais comme tu veux.
 
-## Sur Mac : télécharge l'application
+## Sans l'application : dans un terminal
 
-Pas de terminal, pas de `git` : l'application s'installe comme n'importe quelle autre, puis une fenêtre te guide pas à pas.
-
-**[Télécharger Moodle Bridge pour macOS](../../releases/latest/download/Moodle-Bridge-macOS.zip)** (macOS 13 ou plus récent, Apple Silicon ou Intel)
-
-1. Ouvre le zip et glisse **Moodle Bridge** dans le dossier **Applications**.
-2. Ouvre-la. La première fois, macOS refuse : l'application n'est pas signée par un compte développeur Apple (payant). Va dans **Réglages Système › Confidentialité et sécurité**, puis clique sur **Ouvrir quand même** en bas de la page.
-3. Suis la fenêtre : ton établissement, à chercher par son nom, puis le dossier des cours, une IA si tu veux, la connexion et les cours à suivre. C'est tout : une petite toque apparaît dans la barre des menus, en haut à droite de l'écran.
-
-La connexion par la page de ton établissement (CAS, ENT…) se fait dans le navigateur, et le jeton revient tout seul dans l'application : pas besoin des outils de développement. Il faut Python 3.9 ou plus récent ; s'il manque, la fenêtre propose d'installer les outils d'Apple, qui le fournissent.
-
-Pour mettre à jour, remplace l'application par la nouvelle version : tes réglages et tes cours sont conservés. Détails : [docs/application-macos.md](docs/application-macos.md).
-
-## Sur Windows : télécharge l'application
-
-La même application, dans la zone de notification : une petite toque en bas à droite de l'écran, derrière la flèche **^**.
-
-**[Télécharger Moodle Bridge pour Windows](../../releases/latest/download/Moodle-Bridge-Windows.exe)** (Windows 10 ou 11)
-
-1. Installe Python depuis https://www.python.org/downloads/ si tu ne l'as pas (pas celui du Microsoft Store).
-2. Ouvre le fichier téléchargé. Windows affiche « Windows a protégé votre ordinateur », parce que l'application n'est pas signée : clique sur **Informations complémentaires**, puis sur **Exécuter quand même**.
-3. Suis la fenêtre, comme sur Mac.
-
-Pour garder l'icône toujours visible, fais-la glisser de la flèche **^** vers la barre des tâches. Pour mettre à jour, ouvre le nouveau fichier téléchargé. Détails : [docs/application-windows.md](docs/application-windows.md).
-
-## Éditions
-
-Le dépôt a plusieurs branches. Choisis la tienne :
-
-| Branche | Pour qui | Contenu |
-|---|---|---|
-| **`main`** | tout le monde, clé en main | tout : synchronisation, IA facultative, application (barre des menus de macOS, zone de notification de Windows), notes, skill pour agents IA |
-| [`cli-ia`](../../tree/cli-ia) | Linux, ou macOS et Windows sans application | synchronisation, IA facultative par ligne de commande, skill pour agents IA |
-| [`outil`](../../tree/outil) | « juste la connexion » | synchronisation, rangement par section Moodle, coffre Obsidian ; aucune IA, aucune interface |
-| [`skill`](../../tree/skill) | utilisateurs d'agents IA | le skill seul : ton agent (Claude Code, Codex…) te guide dans l'installation |
-
-## Prérequis
+Pour Linux, ou si tu préfères la ligne de commande sur Mac ou Windows. Avec l'application, tu peux sauter cette partie.
 
 > [!WARNING]
-> **Windows : testé sur un seul PC** (Windows 11), avec un faux Moodle : installation, coffre du système, tâche planifiée et application.
->
-> **Linux : rien n'a été testé.** Tout ce qui concerne Linux (installation, coffre du système, tâche planifiée, notifications) a été écrit par une IA et n'a jamais été lancé : c'est théorique. Ça marchera peut-être, ou pas. Si tu essaies, raconte-moi dans une *issue*.
+> **Linux n'a jamais été testé.** Tout ce qui le concerne (installation, coffre du système, tâche planifiée, notifications) a été écrit par une IA et n'a jamais été lancé. Ça marchera peut-être, ou pas. Si tu essaies, raconte-moi dans une *issue*.
 
+Il te faut :
 - **Python 3.9 ou plus récent** :
   - macOS : `python3 --version` dans le Terminal. S'il manque, macOS propose de l'installer, sinon passe par https://www.python.org/downloads/.
   - Windows : installe Python depuis https://www.python.org/downloads/ en cochant « Add python.exe to PATH ». Vérifie ensuite avec `py --version`.
   - Linux : déjà présent sur la plupart des distributions.
 - **git**, ou le bouton *Code → Download ZIP* de GitHub.
-- Un Moodle qui autorise l'**appli mobile** : c'est le cas de la plupart des établissements. L'installation le vérifie.
-
-## Installation
 
 ```bash
 git clone https://github.com/ArthurArctique/Moodle-Bridge.git
@@ -136,57 +135,40 @@ Sous Windows, lance `py install.py` à la place de `python3 install.py`.
 L'assistant pose quelques questions. Chacune a une valeur par défaut : Entrée la garde.
 
 1. **Ton établissement** : tape son nom, sa ville ou son sigle (« université de Rennes », « Lyon 2 »…), puis choisis-le dans la liste. S'il n'y est pas, colle l'adresse de n'importe quelle page de ton Moodle.
-2. **Où ranger tes cours** : un nouvel environnement Obsidian, `~/Moodle`, ou un dossier de ton coffre s'il en trouve un. Si un autre de tes ordinateurs range déjà tes cours dans OneDrive ou iCloud, il propose ce dossier en premier : voir [Un même dossier sur plusieurs ordinateurs](docs/configuration.md#un-même-dossier-sur-plusieurs-ordinateurs).
+2. **Où ranger tes cours** : un nouvel environnement Obsidian, `~/Moodle`, ou un dossier de ton coffre s'il en trouve un. Si un autre de tes ordinateurs range déjà tes cours dans OneDrive ou iCloud, il propose ce dossier en premier ; sur Mac, demande-lui de le chercher. Voir [Un même dossier sur plusieurs ordinateurs](docs/configuration.md#un-même-dossier-sur-plusieurs-ordinateurs).
 3. **Le coffre Obsidian** : le sous-dossier `Tableau de bord` de ton dossier de cours (« aucun » pour s'en passer).
 4. **Une IA** pour ranger les fichiers ambigus et résumer les annonces : facultatif, voir [IA](#ia-facultative).
 5. **La fréquence** de synchronisation : toutes les 2 h par défaut.
 6. **La connexion à Moodle**, voir juste en dessous.
 7. **Les cours à suivre** : tous par défaut, tu peux en exclure. Ceux qui apparaîtront plus tard sont ajoutés automatiquement, sauf si tu réponds non.
-8. **Pour finir** : première synchronisation, synchronisation automatique, puis selon l'édition l'application (macOS, Windows) et le skill pour tes agents IA.
+8. **Pour finir** : première synchronisation, synchronisation automatique, puis, si tu veux, l'application (macOS, Windows) et le skill pour tes agents IA.
 
 Tu peux relancer `install.py` quand tu veux, par exemple pour ajouter des cours ou activer l'IA. L'installation est mise à jour sans rien perdre.
 
-## Première connexion à Moodle
+### Se connecter depuis le terminal
 
-Moodle Bridge ne garde **jamais ton mot de passe**. Il obtient de Moodle un *jeton*, la même clé que celle de l'appli mobile, et le range dans le coffre-fort de ton système :
-- le Trousseau sous macOS ;
-- le Gestionnaire d'identification sous Windows ;
-- le trousseau de session sous Linux.
+L'assistant choisit la méthode et affiche la marche à suivre :
+- **avec un identifiant et un mot de passe propres à Moodle**, tu les tapes dans le terminal. Le mot de passe ne s'affiche pas pendant la saisie, c'est normal ;
+- **avec une page de ton établissement** (CAS, ENT…), l'application n'est pas là pour recevoir la réponse de Moodle : il faut la copier depuis les outils de développement du navigateur. Compte une minute.
 
-L'assistant choisit la bonne méthode selon ton Moodle. Tu peux la changer plus tard avec `token --method …`.
+Le jeton va dans le même coffre-fort qu'avec l'application ; sous Linux, dans le trousseau de session. Pas à pas et cas particuliers : [docs/premiere-connexion.md](docs/premiere-connexion.md).
 
-### Tu te connectes à Moodle avec un identifiant et un mot de passe Moodle
-
-L'assistant te les demande dans le terminal. Le mot de passe ne s'affiche pas pendant la saisie, c'est normal. Il sert une seule fois à obtenir le jeton, puis il est oublié.
-
-```text
-Identifiant Moodle : jdupont
-Mot de passe (rien ne s'affiche, c'est normal) :
-Jeton enregistré : Trousseau macOS (service « moodle-bridge:moodle.mon-universite.fr »).
-  ✓ Connecté à Moodle de mon université en tant que Jeanne Dupont
-```
-
-### Tu passes par une page de connexion de ton établissement (CAS, ENT, Shibboleth, compte Microsoft…)
-
-Ton mot de passe ne transite pas par Moodle, donc il faut passer par le navigateur, comme le fait l'appli mobile. Compte une minute :
-
-1. Connecte-toi à Moodle dans ton navigateur, comme d'habitude.
-2. Ouvre les **outils de développement** : `Cmd+Option+I` sur Mac, `F12` sous Windows et Linux. Va dans l'onglet **Réseau** (*Network*) et coche **Conserver le journal** (*Preserve log*).
-3. Dans ce même onglet, colle l'adresse affichée par l'assistant. La page semble ne rien faire, c'est normal. Si le navigateur propose d'ouvrir l'appli Moodle, refuse.
-4. Tape `token` dans le filtre de l'onglet Réseau. Fais un clic droit sur la ligne `moodlemobile://token=…`, puis *Copier → Copier l'URL*.
-5. Reviens au terminal et appuie sur Entrée : l'assistant lit le presse-papiers, vérifie la signature, enregistre le jeton et vide le presse-papiers.
-
-### Autre possibilité : la clé de sécurité
-
-Certains Moodle affichent la clé dans *Profil → Préférences → Clés de sécurité*. Copie celle de la ligne « Moodle mobile web service », pas la clé RSS, puis lance `token --method key`.
-
-Guide détaillé et cas particuliers : [docs/premiere-connexion.md](docs/premiere-connexion.md).
-
-Si le jeton expire (`jeton refusé` dans l'accueil du coffre ou une notification), relance simplement :
+Si le jeton expire (`jeton refusé` dans l'accueil du coffre ou une notification), relance la connexion :
 
 ```bash
 python3 scripts/moodle_bridge.py token --config ~/Moodle/.moodle-bridge/config.json
 ```
+
+## Éditions
+
+Prends la branche **`main`**, même sous Linux : c'est la seule à jour. Les autres sont des éditions réduites, restées à la version 1.1 du 31 octobre 2026.
+
+| Branche | Contenu |
+|---|---|
+| **`main`** | tout : synchronisation, IA facultative, application (barre des menus de macOS, zone de notification de Windows), notes, skill pour agents IA |
+| [`cli-ia`](../../tree/cli-ia) | synchronisation, IA facultative par ligne de commande, skill pour agents IA ; aucune interface |
+| [`outil`](../../tree/outil) | synchronisation, rangement par section Moodle, coffre Obsidian ; aucune IA, aucune interface |
+| [`skill`](../../tree/skill) | le skill seul, qui guide ton agent dans l'installation ; il conseille encore `cli-ia` |
 
 ## Lire tes données : le coffre Obsidian
 
@@ -244,11 +226,18 @@ flowchart LR
 4. **Le coffre Obsidian** est régénéré à chaque passage, sans IA. Ne modifie pas ses notes : les tiennes vont dans tes propres fichiers.
 5. **Tu lis** le tout dans Obsidian ou VS Code. **Tes agents IA** y accèdent grâce au skill. **L'application** (barre des menus de macOS, zone de notification de Windows) affiche l'état et les nouveautés sans jamais contacter Moodle elle-même.
 
-Le fonctionnement interne (modules, état, règles de rangement) est décrit dans [`docs/architecture.md` de la branche `outil`](../../blob/outil/docs/architecture.md), et pour les agents dans [skill/references/](skill/references/).
+Le fonctionnement interne (état, règles de rangement, réglages) est décrit dans [skill/references/](skill/references/). Le détail des modules est dans [`docs/architecture.md` de la branche `outil`](../../blob/outil/docs/architecture.md), écrit pour la version 1.1.
 
 ## Au quotidien
 
-Il n'y a rien à faire : la synchronisation tourne toute seule. Ouvre la note `Accueil` du coffre pour voir les nouveautés. Pour agir à la main :
+Il n'y a rien à faire : la synchronisation tourne toute seule. Ouvre le panneau de l'application, ou la note `Accueil` du coffre, pour voir les nouveautés. Le bouton **Synchroniser** lance un passage tout de suite.
+
+- **Un fichier dans `_a_classer/`** : déplace-le où tu veux, la synchronisation suivante le retrouve par son empreinte.
+- **Un fichier mal rangé** : déplace-le aussi. Rien n'est retéléchargé.
+- **Un nouveau semestre** : ses cours sont ajoutés automatiquement si le réglage est activé, dans le menu ⋯ de l'application ou avec `courses --auto on`. Sinon, choisis lesquels suivre dans l'onglet Essentiel, ou ajoute-les tous avec `courses --add-all`.
+- **Les réglages** sont dans `.moodle-bridge/config.json` : voir [docs/configuration.md](docs/configuration.md).
+
+Tout se fait aussi dans un terminal :
 
 ```bash
 # remplace ~/Moodle par ton dossier de cours
@@ -258,10 +247,7 @@ python3 scripts/moodle_bridge.py courses --config ~/Moodle/.moodle-bridge/config
 python3 scripts/moodle_bridge.py texts   --config ~/Moodle/.moodle-bridge/config.json --mcc   # modalités de contrôle
 ```
 
-- **Un fichier dans `_a_classer/`** : déplace-le où tu veux, la synchronisation suivante le retrouve par son empreinte.
-- **Un fichier mal rangé** : déplace-le aussi. Rien n'est retéléchargé.
-- **Un nouveau semestre** : ses cours sont ajoutés automatiquement si le réglage est activé, dans le menu ⋯ de l'application ou avec `courses --auto on`. Sinon, choisis lesquels suivre dans l'onglet Essentiel, ou ajoute-les tous avec `courses --add-all`.
-- **Les réglages** sont dans `.moodle-bridge/config.json` : voir [docs/configuration.md](docs/configuration.md).
+Lance ces commandes depuis le dossier du dépôt. Si tu as téléchargé l'application, le pont est dans `~/Library/Application Support/Moodle Bridge/bridge` sur Mac, et dans `%LOCALAPPDATA%\moodle-bridge\bridge` sur Windows, où `py` remplace `python3`.
 
 ## IA (facultative)
 
@@ -272,7 +258,7 @@ Moodle Bridge n'a **aucune clé d'API à configurer**. Il passe par un outil ins
 - **sur ton ordinateur**, sans rien envoyer : **Ollama**, **LM Studio** ou **Strata**, avec le modèle et le raisonnement de ton choix ;
 - **toute autre commande** qui lit une demande et répond.
 
-**Ce qui est envoyé**, sauf avec une IA locale : les noms des fichiers et des sections, l'arborescence du cours et le texte des annonces. Le contenu des documents n'est jamais envoyé. Un passage sans nouveauté ne consomme rien. Détails : [docs/ia.md](docs/ia.md).
+**Ce qui est envoyé**, sauf avec une IA locale : les noms des fichiers et des sections, l'arborescence du cours et le texte des annonces. Si tu actives les notes, chaque nouvelle note l'est aussi, pour en faire une énigme. Le contenu des documents n'est jamais envoyé. Un passage sans nouveauté ne consomme rien. Détails : [docs/ia.md](docs/ia.md).
 
 ### Changer d'IA ou de modèle
 
@@ -285,18 +271,20 @@ Le modèle choisi sert à tout : rangement, résumés des annonces et énigmes d
 
 ## Agents IA (skill)
 
-Les éditions `main` et `cli-ia` installent un **skill**, c'est-à-dire un mode d'emploi pour Claude Code, Codex ou tout agent qui lit les fichiers `SKILL.md`. Ton agent sait alors :
+Moodle Bridge peut installer un **skill**, c'est-à-dire un mode d'emploi pour Claude Code, Codex ou tout agent qui lit les fichiers `SKILL.md`. Ton agent sait alors :
 - où sont tes cours, le coffre Obsidian et les réglages ;
 - quelles commandes lancer ;
 - quoi modifier selon ta demande.
 
 Tu peux lui demander « qu'est-ce que j'ai à rendre cette semaine ? », « synchronise Moodle », « range ce fichier » ou « comment est calculée la note de cette UE ? ».
 
+L'installation te le propose si Claude Code ou Codex est sur ton ordinateur. Pour l'ajouter plus tard, [dans un terminal](#au-quotidien) :
+
 ```bash
 python3 scripts/moodle_bridge.py skill install --config ~/Moodle/.moodle-bridge/config.json --target claude   # ou codex, both
 ```
 
-Pour un autre agent, utilise `--dest <dossier de skills de l'agent>`. Tu n'as pas encore installé Moodle Bridge ? La branche [`skill`](../../tree/skill) contient un skill d'amorçage : ton agent te pose les bonnes questions et fait l'installation avec toi.
+Pour un autre agent, utilise `--dest <dossier de skills de l'agent>`. Tu n'as pas encore installé Moodle Bridge ? [Ton agent peut s'en charger](#ou-confie-linstallation-à-ton-agent-ia).
 
 ## Application (macOS et Windows)
 
@@ -317,27 +305,29 @@ Si le jeton expire, « Renouveler le jeton… » ouvre une fenêtre de connexion
 
 ## Sécurité et vie privée
 
-- Le jeton reste dans le coffre-fort de ton système. Il n'est jamais écrit dans un fichier, ni dans les journaux, ni dans le coffre Obsidian. Tous les liens sont nettoyés du jeton.
+- Le jeton reste dans le coffre-fort de ton système. Il n'est jamais écrit dans un fichier, ni dans les journaux, ni dans le coffre Obsidian ; seule exception, un Linux sans trousseau, où il va dans un fichier lisible par toi seul. Tous les liens sont nettoyés du jeton.
 - Le mot de passe, si tu choisis cette méthode, sert une seule fois et n'est jamais stocké.
 - Moodle Bridge ne parle qu'à ton Moodle. Il ne contacte une IA que si tu l'as choisi, et uniquement par l'outil que tu as désigné ; avec une IA locale, rien ne sort de ton ordinateur.
 - Le dossier `.moodle-bridge/` (réglages, état, journaux) contient ton adresse Moodle et la liste de tes cours. Il est exclu de git par défaut : ne le publie pas.
 
 ## Désinstaller
 
+[Dans un terminal](#au-quotidien) :
+
 ```bash
 python3 scripts/moodle_bridge.py uninstall --config ~/Moodle/.moodle-bridge/config.json
 ```
 
 Cette commande retire la synchronisation automatique et le jeton. Tes fichiers restent en place. Ensuite, si tu veux tout effacer :
-- l'application : `menubar uninstall` ;
+- l'application : sur Mac, quitte-la (clic droit sur l'icône), puis mets-la à la corbeille ; sur Windows, `menubar uninstall` la supprime avec son raccourci ;
 - le skill : supprime son dossier dans `~/.claude/skills` ou `~/.codex/skills` ;
-- le reste : supprime le dossier du dépôt, puis `.moodle-bridge/` dans ton dossier de cours.
+- le reste : supprime le dossier du pont, puis `.moodle-bridge/` dans ton dossier de cours.
 
 ## Dépannage
 
-Voir [docs/depannage.md](docs/depannage.md). Le premier réflexe est `status`, qui donne le dernier succès, le dernier échec et l'état de la tâche planifiée.
+Le panneau de l'application dit ce qui ne va pas. Dans un terminal, le premier réflexe est `status`, qui donne le dernier succès, le dernier échec et l'état de la tâche planifiée. Problèmes fréquents : [docs/depannage.md](docs/depannage.md).
 
-> **Windows** est peu testé et **Linux** ne l'est pas : voir l'avertissement des [Prérequis](#prérequis). Si quelque chose casse, signale-le dans une *issue*.
+Quelque chose casse ? Signale-le dans une *issue*.
 
 ## Licence
 
