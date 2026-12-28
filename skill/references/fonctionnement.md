@@ -219,6 +219,7 @@ Toute clé absente prend la valeur par défaut de `scripts/mb/config.py`.
   "summaries": {"enabled": null, "engine": null, "command": null, "model": null, "timeout_s": 120},
   "zotero": {"enabled": false, "token": "@zotero", "staging": ".moodle-bridge/a_importer_zotero", "search_roots": []},
   "overrides": {"1234/5555/fichier.pdf": "TD/TD03"},
+  "twin": {"documents": null, "code": null, "document_extensions": ["pdf", "docx", "…"]},
   "vault": {"dir": "Tableau de bord", "title": "Moodle"},
   "index": {"path": null, "title": "Moodle", "news_days": 7, "announcements_per_course": 5},
   "texts": {"enabled": true, "dir": ".moodle-bridge/textes",

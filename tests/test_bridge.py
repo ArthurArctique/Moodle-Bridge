@@ -440,6 +440,75 @@ class SyncTests(unittest.TestCase):
         self.assertIn("une copie est aussi dans `Cours/TST/CM/CM06`",
                       index.render(cfg, sync.load_state(cfg.state_path)))
 
+    def test_twin_trees(self):
+        """Documents dans le coffre, données et scripts dans le dossier de code, au même chemin relatif."""
+        tmp, cfg = make_env(courses={"10": {"dest": "Vault/TST", "code": "TST", "mode": "classify"}},
+                            twin={"documents": "Vault", "code": "Code"})
+        docs, code = tmp / "Vault/TST", tmp / "Code/TST"
+        tree = lambda root: sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file())  # noqa: E731
+        items = lambda: sync.load_state(cfg.state_path)["items"]  # noqa: E731
+        client = FakeClient()
+        client.add_file(701, "TP4.pdf", b"SUJET", section="TP 4", module="Supports TP4")
+        client.add_file(701, "mesures.csv", b"a;b\n", section="TP 4", module="Supports TP4", mimetype="text/csv")
+        client.add_file(701, "TP4.R", b"x <- 1\n", section="TP 4", module="Supports TP4", mimetype="text/plain")
+        client.add_file(702, "divers.csv", b"c;d\n", section="Divers", module="Divers", mimetype="text/csv")
+        sync.run(cfg, client, None, log=quiet)
+        self.assertEqual(tree(docs), ["TP/TP04/TP4.pdf", "_a_classer/divers.csv"])  # à classer : tout au même endroit
+        self.assertEqual(tree(code), ["TP/TP04/TP4.R", "TP/TP04/mesures.csv"])
+        self.assertEqual({e["dest_dir"] for e in items().values() if e["cmid"] == 701}, {"TP/TP04"})
+        self.assertEqual(items()["10/701/mesures.csv"]["local_path"], "Code/TST/TP/TP04/mesures.csv")
+
+        # Classé à la main, de l'un ou l'autre côté : retrouvé, avec le même dossier de rangement
+        (code / "TP/TP05").mkdir()
+        (docs / "_a_classer/divers.csv").rename(code / "TP/TP05/divers.csv")
+        report = sync.run(cfg, client, None, log=quiet)
+        entry = items()["10/702/divers.csv"]
+        self.assertEqual((entry["status"], entry["dest_dir"], entry["local_path"]),
+                         ("placed", "TP/TP05", "Code/TST/TP/TP05/divers.csv"))
+        self.assertEqual(report["missing"], [])
+
+        # Un autre ordinateur, sans ce réglage, a rangé des données avec les documents : remises du bon côté, sans
+        # doublon, même si elles servent à deux activités ; un fichier du dossier de code n'est jamais écrasé
+        for path, data in ((docs / "TP/TP06/TP6.pdf", b"SUJET-6"), (docs / "TP/TP06/six.csv", b"6;6\n"),
+                           (docs / "TP/TP06/notes.txt", b"venu de Moodle"),
+                           (code / "TP/TP06/notes.txt", b"ecrit a la main")):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        for name, data in (("TP6.pdf", b"SUJET-6"), ("six.csv", b"6;6\n"), ("notes.txt", b"venu de Moodle")):
+            client.add_file(706, name, data, section="TP 6", module="Supports TP6", mimetype="text/plain")
+        client.add_file(707, "six.csv", b"6;6\n", section="TP 7", module="Supports TP7", mimetype="text/csv")
+        report = sync.run(cfg, client, None, log=quiet)
+        self.assertEqual(report["errors"], [])
+        self.assertEqual([p for p in tree(docs) if "TP06" in p], ["TP/TP06/TP6.pdf", "TP/TP06/notes.txt"])
+        self.assertEqual((code / "TP/TP06/six.csv").read_bytes(), b"6;6\n")
+        self.assertEqual((code / "TP/TP06/notes.txt").read_bytes(), b"ecrit a la main")
+        self.assertEqual({items()[f"10/{cmid}/six.csv"]["local_path"] for cmid in (706, 707)},
+                         {"Code/TST/TP/TP06/six.csv"})
+        report = sync.run(cfg, client, None, log=quiet)
+        self.assertEqual([report[k] for k in ("new", "moved", "missing", "errors")], [[], [], [], []])
+
+        # Sans le réglage, ou pour un cours rangé ailleurs, rien ne change
+        self.assertIsNone(cfg.twin_of(tmp / "Admin/Moodle"))
+        _tmp, plain = make_env()
+        self.assertIsNone(plain.course(10)["code_root"])
+        self.assertEqual(plain.root_for(plain.course(10), "x.csv"), plain.course(10)["root"])
+
+    def test_twin_folders_are_known(self):
+        """Un dossier qui n'existe que du côté du code compte aussi, pour les règles comme pour le modèle."""
+        tmp, cfg = make_env(courses={"10": {"dest": "Vault/TST", "code": "TST", "mode": "classify"}},
+                            twin={"documents": "Vault", "code": "Code"})
+        docs, code = tmp / "Vault/TST", tmp / "Code/TST"
+        (code / "Seances/TP 4").mkdir(parents=True)
+        (code / "Projet/genes").mkdir(parents=True)
+        client = FakeClient()
+        client.add_file(701, "TP4.pdf", b"SUJET", section="TP 4", module="Supports TP4")
+        client.add_file(702, "genes.csv", b"g;1\n", section="Divers", module="Divers", mimetype="text/csv")
+        model = FakeClassifier(json.dumps({"placements": [{"id": "1", "dest": "Projet/genes", "confidence": 0.95}]}))
+        sync.run(cfg, client, model, log=quiet)
+        self.assertTrue((docs / "Seances/TP 4/TP4.pdf").exists())
+        self.assertTrue((code / "Projet/genes/genes.csv").exists())
+        self.assertIn("genes/", model.prompts[0])
+
     def test_mirror_mode(self):
         tmp, cfg = make_env(courses={"10": {"dest": "Admin/Moodle", "mode": "mirror", "code": "INFO"}})
         client = FakeClient()

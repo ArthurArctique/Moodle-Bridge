@@ -52,6 +52,31 @@ Un cours ignoré ou décoché n'est jamais ajouté automatiquement.
 
 Le moteur d'IA lui-même est décrit dans [ia.md](ia.md).
 
+## Documents et code séparés
+
+Par défaut, tous les fichiers d'une séance sont ensemble. Si tu lis tes sujets dans Obsidian et que tu travailles dans un éditeur de code (Positron, RStudio, VS Code…), tu peux les répartir entre deux dossiers jumeaux, au même chemin :
+
+```text
+Coffre/BIO/TP/TP04/sujet.pdf      à lire, dans Obsidian
+Code/BIO/TP/TP04/mesures.csv      à ouvrir, dans ton éditeur de code
+Code/BIO/TP/TP04/script.R
+```
+
+```json
+"twin": {"documents": "Coffre", "code": "Code"}
+```
+
+| Clé | Rôle |
+|---|---|
+| `twin.documents` | dossier des documents, relatif au dossier des cours ; sont concernés les cours dont le `dest` est dedans (ici `"dest": "Coffre/BIO"`) |
+| `twin.code` | dossier des données et des scripts ; il est créé au besoin |
+| `twin.document_extensions` | extensions qui restent avec les documents : PDF, Word, diaporamas, tableurs, images, pages web, Markdown. Tout le reste va dans `twin.code` |
+
+- La séance est choisie comme d'habitude ; seul le côté dépend du fichier. Ceux qui attendent dans `_a_classer/` restent tous avec les documents.
+- Les fichiers déjà rangés ne bougent pas quand tu actives le réglage. Déplace-les toi-même : la synchronisation suivante les retrouve, d'un côté comme de l'autre.
+- Si plusieurs ordinateurs partagent le dossier, active le réglage sur chacun. Des données rangées avec les documents par un ordinateur qui ne l'a pas sont remises du bon côté, sans jamais remplacer un fichier.
+- Dans Obsidian, le plugin [Open in Positron](https://github.com/ArthurArctique/open-in-positron) ajoute un bouton aux dossiers qui ont un jumeau, pour l'ouvrir dans l'éditeur.
+
 ## Ce qui est téléchargé
 
 | Clé | Défaut | Rôle |

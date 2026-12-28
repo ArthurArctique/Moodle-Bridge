@@ -60,22 +60,26 @@ def normalize_dest(dest):
     return "/".join(parts)
 
 
-def validate_dest(dest, root, patterns, inbox, special=()):
-    """Destination acceptée (relative au cours, ou jeton spécial comme « @zotero ») ou None."""
+def validate_dest(dest, root, patterns, inbox, special=(), twin=None):
+    """Destination acceptée (relative au cours, ou jeton spécial comme « @zotero ») ou None.
+
+    `twin` : dossier jumeau du cours, pour les données et le code (`Config.twin_of`). Le fichier peut aller d'un côté
+    comme de l'autre : la destination ne sort d'aucun des deux, et il suffit qu'elle existe dans l'un.
+    """
     if isinstance(dest, str) and dest.strip() in special:
         return dest.strip()
     dest = normalize_dest(dest)
     if dest is None or dest.split("/")[0] == inbox or dest.startswith("@"):
         return None
-    root = Path(root)
-    target = (root / dest).resolve()
-    try:
-        target.relative_to(root.resolve())
-    except ValueError:
-        return None
-    if target.is_dir():
-        return dest
-    if any(re.fullmatch(pattern, dest) for pattern in patterns):
+    exists = False
+    for base in filter(None, (root, twin)):
+        target = (Path(base) / dest).resolve()
+        try:
+            target.relative_to(Path(base).resolve())
+        except ValueError:
+            return None
+        exists = exists or target.is_dir()
+    if exists or any(re.fullmatch(pattern, dest) for pattern in patterns):
         return dest
     return None
 
@@ -149,13 +153,13 @@ def session_of(item):
     return session
 
 
-def session_dest(item, root, patterns, inbox, known=()):
+def session_dest(item, root, patterns, inbox, known=(), twin=None):
     """Dossier d'une séance évidente (« GNF_TD2_2026-2027 » → TD/TD02), ou None.
 
     `known` : fichiers déjà rangés du même cours. Si l'un d'eux nomme une séance de ce type mais n'est pas dans
     le dossier de ce numéro, la numérotation locale diffère de celle de Moodle : la règle s'efface et le modèle
-    tranche. Le dossier est celui qui existe déjà pour cette séance, ou un nouveau dossier formé comme ceux des
-    autres séances du même type, toujours validé par `new_dir_patterns`.
+    tranche. Le dossier est celui qui existe déjà pour cette séance, dans le cours ou son jumeau (`twin`), ou un
+    nouveau dossier formé comme ceux des autres séances du même type, toujours validé par `new_dir_patterns`.
     """
     session = session_of(item)
     if not session:
@@ -166,7 +170,7 @@ def session_dest(item, root, patterns, inbox, known=()):
         if past and past[0] == kind and session_marks(Path(other["dest_dir"]).name) != {past}:
             return None
     existing, models = [], []
-    for rel in _course_dirs(root, inbox):
+    for rel in dict.fromkeys(_course_dirs(root, inbox) + (_course_dirs(twin, inbox) if twin else [])):
         marks = session_marks(Path(rel).name)
         if marks == {session}:
             existing.append(rel)
@@ -176,7 +180,7 @@ def session_dest(item, root, patterns, inbox, known=()):
         return (existing[0], "séance évidente") if len(existing) == 1 else None
     candidates = [_renumber(rel, number) for rel in models] + [f"{kind}/{kind}{number:02d}", f"{kind}{number:02d}"]
     for candidate in candidates:
-        if candidate and validate_dest(candidate, root, patterns, inbox):
+        if candidate and validate_dest(candidate, root, patterns, inbox, twin=twin):
             return candidate, "séance évidente"
     return None
 
@@ -332,7 +336,10 @@ def classify_course(classifier, conf, course_name, pending, examples, settings, 
     min_conf = float(settings["min_confidence"])
     patterns = settings["new_dir_patterns"]
     special = (zotero_token,) if zotero_token else ()
+    twin = conf.get("code_root")
     tree = course_tree(conf["root"], inbox)
+    if twin:
+        tree += ["", "Données et scripts, rangés à part dans les mêmes dossiers :"] + course_tree(twin, inbox)
     accepted, refused = {}, {}
     for start in range(0, len(pending), BATCH_SIZE):
         batch = pending[start:start + BATCH_SIZE]
@@ -354,7 +361,7 @@ def classify_course(classifier, conf, course_name, pending, examples, settings, 
             filename = next(p["filename"] for p in batch if p["key"] == key)
             if proposed and proposed not in special and proposed.split("/")[-1] == util.nfc(filename):
                 proposed = proposed.rsplit("/", 1)[0] if "/" in proposed else None  # le modèle a ajouté le nom du fichier
-            dest = validate_dest(proposed, conf["root"], patterns, inbox, special)
+            dest = validate_dest(proposed, conf["root"], patterns, inbox, special, twin)
             if dest and confidence >= min_conf:
                 accepted[key] = {"dest_dir": dest, "confidence": confidence, "reason": reason}
             else:

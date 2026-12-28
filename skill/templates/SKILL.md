@@ -82,6 +82,7 @@ Pour répondre à « qu'ai-je à rendre ? », « quoi de neuf ? », « que dit l
 | Installer une IA, s'y connecter, lui ajouter un modèle local | `ai install`, `ai login` ou `ai add-model`, avec `--engine E`, **dans le terminal de l'utilisateur** |
 | Ranger autrement (règles de dossier) | `classify.rules` (texte donné au modèle) et `classify.new_dir_patterns` (dossiers qu'il peut créer) |
 <!-- endif -->
+| Séparer les documents (coffre Obsidian) des données et des scripts (éditeur de code) | `twin.documents` et `twin.code` : deux dossiers jumeaux au même chemin, voir `references/classement.md` ; si le réglage est actif, lire les deux dossiers d'une séance |
 | Exclure les vidéos, limiter la taille | `exclude.list_only_mimetypes`, `exclude.max_size_mb` |
 | Rien ne se passe, erreur | `status`, puis les journaux ci-dessus ; dépannage dans `references/fonctionnement.md` |
 

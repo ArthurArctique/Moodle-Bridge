@@ -9,7 +9,7 @@ Les sections Moodle correspondent rarement une à une à l'arborescence locale :
 | 0 | Route | section correspondant à une route du cours | la suite s'applique à la destination de la route |
 | 1 | Version inchangée | fichier modifié sur Moodle mais contenu identique | métadonnées mises à jour |
 | 2 | Déjà dans Zotero | empreinte identique à un fichier sous `zotero.search_roots` | rien n'est copié |
-| 2 bis | Déjà présent | empreinte identique à un fichier sous `search_root` | rien n'est copié, emplacement mémorisé ; avec Zotero, classement quand même : si c'est un support de cours (`@zotero`, par le modèle ou une correction), une copie est mise de côté pour l'import et la copie locale est signalée |
+| 2 bis | Déjà présent | empreinte identique à un fichier sous `search_root` ou son jumeau (`twin`) | rien n'est copié, emplacement mémorisé ; avec Zotero, classement quand même : si c'est un support de cours (`@zotero`, par le modèle ou une correction), une copie est mise de côté pour l'import et la copie locale est signalée |
 | 3 | Correction | clé présente dans `overrides` (dossier ou `@zotero`) | destination imposée |
 | 4 | Miroir | cours en mode `mirror` | `<dest>/<section>/` |
 | 5 | Plan relu | décision de la dernière simulation, même empreinte | décision reprise |
@@ -67,6 +67,16 @@ Une destination du modèle est acceptée seulement si :
 - la confiance atteint `min_confidence` (0,8 par défaut).
 
 Sinon le fichier va dans la boîte d'attente, avec la proposition refusée et sa raison, visibles dans le coffre (accueil et note de la matière).
+
+## Documents et code dans deux dossiers jumeaux
+
+Avec `"twin": {"documents": "Coffre", "code": "Code"}`, un cours dont le `dest` est dans `documents` est réparti entre deux dossiers au même chemin relatif : les documents (`twin.document_extensions` : PDF, Word, diaporamas, tableurs, images, pages web, Markdown) restent dans `Coffre/<CODE>/TP/TP04/`, les données, scripts et archives vont dans `Code/<CODE>/TP/TP04/`. Le classement ne change pas : la séance est choisie comme d'habitude, d'après les dossiers des deux côtés, puis chaque fichier va du côté de son extension.
+
+- `dest_dir` est le même des deux côtés ; `local_path` dit où est le fichier.
+- La boîte d'attente reste entière du côté des documents.
+- Un fichier est retrouvé par son empreinte des deux côtés : le déplacer à la main suffit. Ceux qui sont déjà rangés ne bougent pas quand on active le réglage.
+- Des données que le pont rencontre pour la première fois du côté des documents (un autre ordinateur sans ce réglage, un dépôt à la main) sont déplacées vers le jumeau. Un fichier du même nom déjà présent dans le jumeau n'est jamais remplacé : les deux restent où ils sont.
+- Pour travailler sur une séance, lire les deux dossiers : le sujet d'un côté, les données et les scripts de l'autre.
 
 ## Corriger un placement
 

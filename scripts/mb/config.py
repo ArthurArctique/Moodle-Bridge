@@ -47,6 +47,16 @@ DEFAULTS = {
         "new_dir_patterns": [r"(CM|TD|TP)/\1\d{2}", "Ressources", "Projet"],
     },
     "overrides": {},
+    # Deux arborescences jumelles, au même chemin relatif : les documents d'un côté (un coffre Obsidian), les données et
+    # les scripts de l'autre (le dossier ouvert dans l'éditeur de code). Dossiers relatifs à env_root ; un cours est
+    # concerné si son `dest` est dans `documents`. null : tout reste ensemble
+    "twin": {
+        "documents": None,
+        "code": None,
+        # Tout le reste (données, scripts, archives, paquets) va du côté du code
+        "document_extensions": ["pdf", "doc", "docx", "odt", "rtf", "ppt", "pptx", "odp", "xls", "xlsx", "ods", "md",
+                                "html", "htm", "epub", "png", "jpg", "jpeg", "gif", "svg", "webp", "heic", "ics"],
+    },
     # Supports de cours destinés à une bibliothèque Zotero : mis de côté puis importés par un agent,
     # jamais rangés dans l'arborescence
     "zotero": {
@@ -184,7 +194,25 @@ class Config:
         conf.setdefault("code", conf.get("dest", "").rstrip("/").split("/")[-1])
         conf["root"] = self.resolve(conf["dest"])
         conf["search_root"] = self.resolve(conf.get("search_root") or conf["dest"])
+        conf["code_root"] = self.twin_of(conf["root"])
+        conf["search_roots"] = [r for r in (conf["search_root"], self.twin_of(conf["search_root"])) if r]
         return conf
+
+    def twin_of(self, folder):
+        """Dossier jumeau de `folder` côté code (voir `twin`), ou None."""
+        twin = self.data["twin"]
+        if not twin.get("documents") or not twin.get("code"):
+            return None
+        try:
+            return self.resolve(twin["code"]) / Path(folder).relative_to(self.resolve(twin["documents"]))
+        except ValueError:
+            return None
+
+    def root_for(self, conf, filename):
+        """Racine où ranger ce fichier : celle du cours pour un document, son jumeau pour des données ou du code."""
+        documents = {ext.lower().lstrip(".") for ext in self.data["twin"].get("document_extensions") or []}
+        is_document = Path(filename).suffix.lower().lstrip(".") in documents
+        return conf["root"] if is_document or not conf["code_root"] else conf["code_root"]
 
     def course(self, courseid):
         """Configuration d'un cours (dict enrichi) ou None s'il n'est pas configuré."""

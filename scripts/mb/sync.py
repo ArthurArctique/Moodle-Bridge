@@ -212,6 +212,46 @@ def _find_in_zotero(cfg, local, size, digest):
     return None
 
 
+def _find_local(conf, local, size, digest):
+    """Fichier identique déjà présent dans le cours, du côté des documents puis de son jumeau."""
+    for root in conf["search_roots"]:
+        found = local.find_identical(root, size, digest)
+        if found:
+            return found
+    return None
+
+
+def _dest_dir(conf, path, filepath):
+    """Dossier de rangement d'un fichier local (« TP/TP04 »), le même des deux côtés."""
+    for root in (conf["root"], conf["code_root"]):
+        dest = root and classify.dest_dir_for(root, path, filepath)
+        if dest:
+            return dest
+    return None
+
+
+def _to_its_side(cfg, conf, path, inbox, items, local):
+    """Données ou scripts rangés avec les documents, par exemple par un ordinateur qui n'a pas ce réglage : les déplace
+    dans le dossier jumeau. Renvoie l'emplacement final ; un fichier du jumeau n'est jamais écrasé."""
+    path = Path(path)
+    try:
+        rel = path.relative_to(conf["root"])
+    except ValueError:
+        return path
+    target = cfg.root_for(conf, path.name) / rel
+    if target == path or rel.parts[0] == inbox:
+        return path
+    if target.exists():  # déjà déplacé pour une autre activité, ou autre fichier du même nom
+        return path if path.exists() else target
+    target.parent.mkdir(parents=True, exist_ok=True)
+    os.rename(path, target)
+    local.add(target)
+    for entry in items.values():  # le même fichier peut servir à plusieurs activités
+        if entry.get("local_path") == local.rel(path):
+            entry["local_path"] = local.rel(target)
+    return target
+
+
 def run(cfg, client, classifier=None, dry_run=False, log=print, summarizer=None):
     """Synchronise et renvoie un rapport. En simulation, rien n'est écrit hors de plan.json.
 
@@ -290,11 +330,11 @@ def run(cfg, client, classifier=None, dry_run=False, log=print, summarizer=None)
             continue
         conf = cfg.conf_for(entry)
         size, digest = entry.get("filesize") or 0, entry.get("sha256")
-        found = digest and conf and local.find_identical(conf["search_root"], size, digest)
+        found = digest and conf and _find_local(conf, local, size, digest)
         in_zotero = digest and not found and _find_in_zotero(cfg, local, size, digest)
         if found:
             entry["local_path"] = local.rel(found)
-            entry["dest_dir"] = classify.dest_dir_for(conf["root"], found, entry.get("filepath"))
+            entry["dest_dir"] = _dest_dir(conf, found, entry.get("filepath"))
             if entry["status"] in ("inbox", "zotero_pending") and entry["dest_dir"] \
                     and entry["dest_dir"].split("/")[0] != inbox:
                 entry["status"], entry["decided_by"] = "placed", "manuel"
@@ -376,10 +416,10 @@ def run(cfg, client, classifier=None, dry_run=False, log=print, summarizer=None)
             continue
         raw_override = overrides.get(util.nfc(key))
         override = raw_override if token and raw_override == token else classify.normalize_dest(raw_override)
-        same = local.find_identical(conf["search_root"], size, digest)
+        same = _find_local(conf, local, size, digest)
         if same:
             present = {"action": "present", "local": same, "decided_by": "déjà présent",
-                       "dest_dir": classify.dest_dir_for(conf["root"], same, item["filepath"])}
+                       "dest_dir": _dest_dir(conf, same, item["filepath"])}
             decisions[key] = present
             # Avec Zotero, un support de cours déjà déposé dans l'arborescence doit quand même y être importé :
             # la copie locale reste en place, une copie est mise de côté pour l'import
@@ -420,11 +460,12 @@ def run(cfg, client, classifier=None, dry_run=False, log=print, summarizer=None)
         known = evidence()
         same_course = {}
         for key in list(pending):
-            root = cfg.conf_for(pending[key])["root"]
+            conf = cfg.conf_for(pending[key])
+            root = conf["root"]
             if root not in same_course:
                 same_course[root] = [e for e in known if (cfg.conf_for(e) or {}).get("root") == root]
             found = classify.sibling_dest(pending[key], known, inbox) or classify.session_dest(
-                pending[key], root, settings["new_dir_patterns"], inbox, same_course[root])
+                pending[key], root, settings["new_dir_patterns"], inbox, same_course[root], conf["code_root"])
             if found:
                 decisions[key] = {"action": "copy", "dest_dir": found[0], "decided_by": found[1]}
                 del pending[key]
@@ -490,6 +531,11 @@ def run(cfg, client, classifier=None, dry_run=False, log=print, summarizer=None)
             items[key] = {**entry, **meta}
         elif decision["action"] in ("present", "in_zotero"):
             status = decision["action"]
+            if status == "present":
+                try:
+                    decision["local"] = _to_its_side(cfg, conf, decision["local"], inbox, items, local)
+                except OSError as exc:
+                    report["errors"].append((key, str(exc)))
             items[key] = {**entry, **meta, "sha256": digest, "status": status,
                           "local_path": local.rel(decision["local"]), "dest_dir": decision.get("dest_dir"),
                           "decided_by": decision["decided_by"], "placed_at": entry.get("placed_at") or now}
@@ -498,7 +544,9 @@ def run(cfg, client, classifier=None, dry_run=False, log=print, summarizer=None)
             if decision["action"] == "zotero":
                 target_dir = cfg.zotero_staging / util.safe_name(conf.get("code") or "cours", 40)
             else:
-                target_dir = conf["root"] / decision["dest_dir"] / item["filepath"].strip("/")
+                waiting = decision["dest_dir"].split("/")[0] == inbox  # à classer : tout au même endroit
+                root = conf["root"] if waiting else cfg.root_for(conf, item["filename"])
+                target_dir = root / decision["dest_dir"] / item["filepath"].strip("/")
             try:
                 target, how = place(cache_file, target_dir, item["filename"], digest, item["timemodified"], local)
             except OSError as exc:
