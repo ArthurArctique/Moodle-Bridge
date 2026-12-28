@@ -43,6 +43,10 @@ Il tient à jour un **coffre Obsidian** bien rangé : une page d'accueil, une no
   <em>La même application, dans la <a href="docs/application-macos.md">barre des menus de macOS</a> et dans la <a href="docs/application-windows.md">zone de notification de Windows</a>. Les données sont fictives.</em>
 </p>
 
+## Nouveau dans la version 1.4
+
+- **Tes documents d'un côté, ton code de l'autre**, si tu veux : les sujets restent dans ton coffre Obsidian, les données et les scripts vont dans un dossier jumeau, à ouvrir dans ton éditeur de code. Voir [Documents et code séparés](docs/configuration.md#documents-et-code-séparés).
+
 ## Nouveau dans la version 1.3
 
 - **Une application pour Windows**, avec la même fenêtre d'installation et les mêmes onglets que sur Mac.
