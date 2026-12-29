@@ -24,7 +24,7 @@ DEFAULTS = {
         # Activités dont les « fichiers » sont des pages web Moodle et non des documents
         "modnames": ["page", "book", "lesson", "scorm", "h5pactivity", "imscp"],
         # Listés dans l'index mais jamais téléchargés
-        "list_only_mimetypes": ["video/", "audio/"],
+        "list_only_mimetypes": ["video/"],
         "max_size_mb": 200,
     },
     "classify": {
@@ -55,7 +55,8 @@ DEFAULTS = {
         "code": None,
         # Tout le reste (données, scripts, archives, paquets) va du côté du code
         "document_extensions": ["pdf", "doc", "docx", "odt", "rtf", "ppt", "pptx", "odp", "xls", "xlsx", "ods", "md",
-                                "html", "htm", "epub", "png", "jpg", "jpeg", "gif", "svg", "webp", "heic", "ics"],
+                                "html", "htm", "epub", "png", "jpg", "jpeg", "gif", "svg", "webp", "heic", "ics",
+                                "mp3", "m4a", "wav", "ogg", "flac", "aac", "opus", "mp4", "mov", "webm", "mkv"],
     },
     # Supports de cours destinés à une bibliothèque Zotero : mis de côté puis importés par un agent,
     # jamais rangés dans l'arborescence

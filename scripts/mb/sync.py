@@ -293,13 +293,17 @@ def run(cfg, client, classifier=None, dry_run=False, log=print, summarizer=None)
     if cfg.texts_enabled:
         log(f"Textes : {len(kept_texts)} relevés, {len(report['texts_changed'])} modifié(s) depuis le dernier passage.")
 
-    # Fichiers retirés de Moodle : conservés localement, simplement marqués
-    for key, entry in items.items():
-        if key not in remote and entry.get("status") not in ("removed", "listed"):
-            entry["status_before_removal"] = entry.get("status")
-            entry["status"] = "removed"
-            entry["removed_at"] = now
-            report["removed"].append(key)
+    # Fichiers retirés de Moodle : conservés localement, simplement marqués (un fichier seulement listé disparaît)
+    for key in list(items):
+        entry = items[key]
+        if key not in remote:
+            if entry.get("status") == "listed":
+                del items[key]
+            elif entry.get("status") != "removed":
+                entry["status_before_removal"] = entry.get("status")
+                entry["status"] = "removed"
+                entry["removed_at"] = now
+                report["removed"].append(key)
 
     # Supports mis de côté pour Zotero et désormais importés : retrouvés par empreinte
     for key, entry in items.items():

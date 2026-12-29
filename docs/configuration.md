@@ -70,7 +70,7 @@ Code/BIO/TP/TP04/script.R
 |---|---|
 | `twin.documents` | dossier des documents, relatif au dossier des cours ; sont concernés les cours dont le `dest` est dedans (ici `"dest": "Coffre/BIO"`) |
 | `twin.code` | dossier des données et des scripts ; il est créé au besoin |
-| `twin.document_extensions` | extensions qui restent avec les documents : PDF, Word, diaporamas, tableurs, images, pages web, Markdown. Tout le reste va dans `twin.code` |
+| `twin.document_extensions` | extensions qui restent avec les documents : PDF, Word, diaporamas, tableurs, images, audio, vidéo, pages web, Markdown. Tout le reste va dans `twin.code` |
 
 - La séance est choisie comme d'habitude ; seul le côté dépend du fichier. Ceux qui attendent dans `_a_classer/` restent tous avec les documents.
 - Les fichiers déjà rangés ne bougent pas quand tu actives le réglage. Déplace-les toi-même : la synchronisation suivante les retrouve, d'un côté comme de l'autre.
@@ -81,7 +81,7 @@ Code/BIO/TP/TP04/script.R
 
 | Clé | Défaut | Rôle |
 |---|---|---|
-| `exclude.list_only_mimetypes` | `["video/", "audio/"]` | listés dans le tableau de bord avec leur lien Moodle, jamais téléchargés |
+| `exclude.list_only_mimetypes` | `["video/"]` | listés dans le tableau de bord avec leur lien Moodle, jamais téléchargés |
 | `exclude.max_size_mb` | `200` | fichiers plus lourds seulement listés |
 | `exclude.modnames` | pages, livres, leçons, SCORM… | activités web ignorées comme fichiers ; le texte des pages est quand même conservé |
 

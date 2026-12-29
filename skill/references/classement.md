@@ -14,7 +14,7 @@ Les sections Moodle correspondent rarement une à une à l'arborescence locale :
 | 4 | Miroir | cours en mode `mirror` | `<dest>/<section>/` |
 | 5 | Plan relu | décision de la dernière simulation, même empreinte | décision reprise |
 | 6 | Version précédente | nouvelle version d'un fichier déjà rangé | même dossier, nom suffixé |
-| 7 | Voisins | au moins deux fichiers déjà rangés de la même activité, tous dans le même dossier | ce dossier |
+| 7 | Voisins | au moins deux fichiers déjà rangés de la même activité, tous dans le même dossier (hors `@zotero`) | ce dossier |
 | 7 bis | Séance évidente | l'activité ou le fichier nomme un seul TD ou TP (« GNF_TD2_2026-2027 », « tp_03-enonce.pdf ») et rien ne le contredit | dossier de cette séance (`TD/TD02`), validé par `new_dir_patterns` |
 | 8 | Modèle | `classify.engine` différent de `none` | dossier validé si confiance ≥ `min_confidence` |
 | 9 | Boîte d'attente | aucun des cas ci-dessus | `<dest>/<inbox>/` |
@@ -54,7 +54,7 @@ L'appel passe par l'outil choisi (`scripts/mb/llm.py`). Une ligne de commande es
 - `command` : la commande configurée reçoit la demande sur son entrée standard et répond sur sa sortie standard (par exemple `llm -m {model}`) ;
 - `ollama`, `lmstudio`, `strata` : le serveur de l'outil, sur 127.0.0.1 (`scripts/mb/local.py`), avec le raisonnement choisi et un contexte assez grand pour la demande. Le modèle ne reçoit que du texte et n'a aucun outil.
 
-Quand `zotero.enabled` est vrai, la consigne ajoute que les supports de cours (diaporamas ou polycopiés de CM, chapitres et résumés de cours, livres, articles) ne se rangent pas dans l'arborescence : le modèle répond alors `dest = "@zotero"`. Le fichier est mis de côté dans `zotero.staging/<code>/` en attendant un import confirmé par l'utilisateur (voir `fonctionnement.md`, « Supports de cours et Zotero »).
+Quand `zotero.enabled` est vrai, la consigne ajoute que les supports de cours écrits (diaporamas ou polycopiés de CM, chapitres et résumés de cours, livres, articles) ne se rangent pas dans l'arborescence : le modèle répond alors `dest = "@zotero"`. Le fichier est mis de côté dans `zotero.staging/<code>/` en attendant un import confirmé par l'utilisateur (voir `fonctionnement.md`, « Supports de cours et Zotero »). Les enregistrements audio ou vidéo d'un cours et les fichiers d'accompagnement d'un CM restent dans l'arborescence.
 
 ## Validation
 
@@ -70,7 +70,7 @@ Sinon le fichier va dans la boîte d'attente, avec la proposition refusée et sa
 
 ## Documents et code dans deux dossiers jumeaux
 
-Avec `"twin": {"documents": "Coffre", "code": "Code"}`, un cours dont le `dest` est dans `documents` est réparti entre deux dossiers au même chemin relatif : les documents (`twin.document_extensions` : PDF, Word, diaporamas, tableurs, images, pages web, Markdown) restent dans `Coffre/<CODE>/TP/TP04/`, les données, scripts et archives vont dans `Code/<CODE>/TP/TP04/`. Le classement ne change pas : la séance est choisie comme d'habitude, d'après les dossiers des deux côtés, puis chaque fichier va du côté de son extension.
+Avec `"twin": {"documents": "Coffre", "code": "Code"}`, un cours dont le `dest` est dans `documents` est réparti entre deux dossiers au même chemin relatif : les documents (`twin.document_extensions` : PDF, Word, diaporamas, tableurs, images, audio, vidéo, pages web, Markdown) restent dans `Coffre/<CODE>/TP/TP04/`, les données, scripts et archives vont dans `Code/<CODE>/TP/TP04/`. Le classement ne change pas : la séance est choisie comme d'habitude, d'après les dossiers des deux côtés, puis chaque fichier va du côté de son extension.
 
 - `dest_dir` est le même des deux côtés ; `local_path` dit où est le fichier.
 - La boîte d'attente reste entière du côté des documents.

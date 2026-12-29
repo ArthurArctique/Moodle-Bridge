@@ -509,6 +509,45 @@ class SyncTests(unittest.TestCase):
         self.assertTrue((code / "Projet/genes/genes.csv").exists())
         self.assertIn("genes/", model.prompts[0])
 
+    def test_audio_downloaded_on_documents_side_not_zotero(self):
+        """Les enregistrements audio sont téléchargés par défaut, rangés côté documents et jamais entraînés vers Zotero."""
+        tmp, cfg = make_env(
+            courses={"10": {"dest": "Vault/TST", "code": "TST", "mode": "classify"}},
+            twin={"documents": "Vault", "code": "Code"},
+            zotero={"enabled": True, "staging": ".moodle-bridge/a_importer_zotero", "search_roots": ["Zot"]},
+        )
+        (tmp / "Zot").mkdir()
+        (tmp / "Zot/CM1_p1.pdf").write_bytes(b"P1")
+        (tmp / "Zot/CM1_p2.pdf").write_bytes(b"P2")
+        client = FakeClient()
+        # Deux diaporamas déjà dans Zotero dans la même activité qu'un MP3 : les voisins ne propagent pas @zotero
+        client.add_file(801, "CM1_p1.pdf", b"P1", section="CM", module="Cours 1", modname="folder")
+        client.add_file(801, "CM1_p2.pdf", b"P2", section="CM", module="Cours 1", modname="folder")
+        client.add_file(801, "Cours1_audio.mp3", b"MP3", section="CM", module="Cours 1", modname="folder",
+                        mimetype="audio/mp3")
+        client.add_file(802, "Cours1_video.mp4", b"MP4", section="CM", module="Cours 1", modname="folder",
+                        mimetype="video/mp4")
+
+        model = FakeClassifier(json.dumps({"placements": [{"id": "1", "dest": "CM/CM01", "confidence": 0.95}]}))
+        sync.run(cfg, client, model, log=quiet)
+
+        self.assertTrue((tmp / "Vault/TST/CM/CM01/Cours1_audio.mp3").exists())
+        self.assertFalse((tmp / "Code/TST/CM/CM01/Cours1_audio.mp3").exists())
+        self.assertFalse((tmp / ".moodle-bridge/a_importer_zotero/TST/Cours1_audio.mp3").exists())
+        self.assertEqual(len(model.prompts), 1)
+        self.assertIn("enregistrements audio ou vidéo", model.prompts[0])
+        items = sync.load_state(cfg.state_path)["items"]
+        self.assertEqual(items["10/801/Cours1_audio.mp3"]["status"], "placed")
+        self.assertEqual(items["10/802/Cours1_video.mp4"]["status"], "listed")
+
+        # Un média seulement listé retiré de Moodle disparaît de l'état au passage suivant
+        client.sections = [s for s in client.sections if s["name"] != "CM"] + [{
+            "name": "CM", "section": 0, "modules": [m for m in client.sections[0]["modules"] if m["id"] != 802],
+        }]
+        report = sync.run(cfg, client, model, log=quiet)
+        self.assertNotIn("10/802/Cours1_video.mp4", sync.load_state(cfg.state_path)["items"])
+        self.assertEqual(report["removed"], [])
+
     def test_mirror_mode(self):
         tmp, cfg = make_env(courses={"10": {"dest": "Admin/Moodle", "mode": "mirror", "code": "INFO"}})
         client = FakeClient()

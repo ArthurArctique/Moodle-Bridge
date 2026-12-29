@@ -104,12 +104,13 @@ def sibling_dest(item, evidence, inbox, min_agreeing=2):
     """Dossier commun aux fichiers déjà rangés de la même activité Moodle (un dossier de jeux de données…).
 
     Il faut au moins `min_agreeing` fichiers concordants et aucun désaccord : un seul exemple ne suffit pas,
-    car une activité ou une section peut regrouper plusieurs séances. La section seule n'est jamais
-    une règle ; elle sert d'exemple au modèle.
+    car une activité ou une section peut regrouper plusieurs séances. Un jeton spécial comme « @zotero » n'est
+    pas propagé : un dossier de CM peut mêler diaporamas (Zotero) et enregistrements audio ou scripts (locaux).
+    La section seule n'est jamais une règle ; elle sert d'exemple au modèle.
     """
     dirs = [e["dest_dir"] for e in evidence
             if e["courseid"] == item["courseid"] and e["cmid"] == item["cmid"] and e.get("dest_dir")
-            and e["dest_dir"].split("/")[0] != inbox]
+            and e["dest_dir"].split("/")[0] != inbox and not e["dest_dir"].startswith("@")]
     if len(dirs) >= min_agreeing and len(set(dirs)) == 1:
         return dirs[0], "voisins"
     return None
@@ -251,9 +252,11 @@ def build_prompt(conf, course_name, rules, context, tree, examples, pending, min
                      for e in examples[:MAX_EXAMPLES]] or ["(aucun pour l'instant)"]
     zotero_rule = ""
     if zotero_token:
-        zotero_rule = (f'\n- Les supports de cours magistraux (diaporamas ou polycopiés de CM, chapitres et résumés '
-                       f'de cours, livres, articles) ne se rangent PAS dans l\'arborescence : ils vont dans la '
-                       f'bibliothèque Zotero. Pour eux, réponds exactement dest = "{zotero_token}".'
+        zotero_rule = (f'\n- Les supports de cours magistraux écrits (diaporamas ou polycopiés de CM, chapitres et '
+                       f'résumés de cours, livres, articles) ne se rangent PAS dans l\'arborescence : ils vont dans '
+                       f'la bibliothèque Zotero. Pour eux, réponds exactement dest = "{zotero_token}".'
+                       f'\n- Les enregistrements audio ou vidéo d\'un cours et les fichiers d\'accompagnement d\'un '
+                       f'CM (scripts, données) restent dans l\'arborescence (par exemple CM/CM01), jamais dans Zotero.'
                        f'\n- Tout ce qui relève d\'un TD ou d\'un TP reste TOUJOURS dans l\'arborescence, quelle que '
                        f'soit sa forme : énoncé, diapositives ou présentation de TD/TP, corrigé, données, scripts. '
                        f'Un diaporama de TD n\'est pas un support de cours.')

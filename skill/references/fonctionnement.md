@@ -205,7 +205,7 @@ Toute clé absente prend la valeur par défaut de `scripts/mb/config.py`.
     "5678": {"dest": "Infos", "code": "INFO", "mode": "mirror"},
     "9999": {"skip": true}
   },
-  "exclude": {"modnames": ["page", "book"], "list_only_mimetypes": ["video/", "audio/"], "max_size_mb": 200},
+  "exclude": {"modnames": ["page", "book"], "list_only_mimetypes": ["video/"], "max_size_mb": 200},
   "classify": {
     "engine": "claude-cli",
     "command": "/chemin/absolu/vers/claude",
